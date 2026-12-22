@@ -303,8 +303,8 @@ export const maintenance = { save: (values, existingId) => mutate(data => {
   log(data, 'Maintenance Updates', { projectId: record.projectId, deviceId: record.deviceId, previous, updated: record.status, description: record.issue })
 }) }
 export const users = { save: (values, existingId) => mutate(data => {
-  for (const field of ['name', 'email', 'phone']) requireText(values[field])
-  if (data.users.some(item => item.id !== existingId && item.email.toLowerCase() === values.email.toLowerCase())) fail('This email is already in use.')
+  for (const field of ['name', 'phone']) requireText(values[field])
+  if (values.email && data.users.some(item => item.id !== existingId && item.email?.toLowerCase() === values.email.toLowerCase())) fail('This email is already in use.')
   const existing = data.users.find(item => item.id === existingId)
   const record = existing || { id: id('USR'), createdAt: stamp() }
   const previous = existing ? [record.name, record.role, record.status].join(' · ') : ''

@@ -303,6 +303,7 @@ a.demo-stat-context:hover { text-decoration: underline; }
 }
 .demo-dashboard-panel h2 svg { flex: 0 0 auto; color: var(--primary-color); }
 .demo-project-ranking, .demo-dashboard-feed { list-style: none; }
+.demo-project-revenue-graph { width: 100%; height: clamp(270px, 27vw, 330px); min-width: 0; }
 .demo-project-ranking {
   display: grid; align-content: start; gap: .75rem; padding: .2rem 0;
 }
@@ -545,6 +546,7 @@ body:has(.demo-dialog[open]) .demo-layout .page-content { overflow: hidden; }
 .demo-enterprise-period { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); gap: 1rem; align-items: end; }
 .demo-enterprise-period fieldset { border: 0; min-width: 0; }
 .demo-enterprise-period legend { font-weight: 700; margin-bottom: .45rem; }
+.demo-analytics-filter-actions { justify-content: flex-end; }
 .demo-enterprise-period label:has(input[type='radio']) { display: inline-flex; gap: .35rem; align-items: center; padding-block: .35rem; }
 .demo-analytics-empty { display: grid; min-height: 140px; place-items: center; text-align: center; }
 [data-theme='dark'] .demo-export-pdf { color: #fca5a5; border-color: #f87171; background: var(--demo-panel); }

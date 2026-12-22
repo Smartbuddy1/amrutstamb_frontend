@@ -166,7 +166,7 @@ function QuickActions() {
   </section>
 }
 
-const statusColors = { Online: '#10b981', Offline: '#ef4444', Maintenance: '#f59e0b', Inactive: '#94a3b8' }
+const statusColors = { Active: '#10b981', Maintenance: '#f59e0b', Inactive: '#ef4444' }
 const axisTick = { fill: 'var(--text-secondary)', fontSize: 12 }
 function OverviewCharts({ data, now }) {
   const { dailyRevenue, machineStatus } = overviewCharts(data, now)
@@ -250,11 +250,11 @@ function DashboardFeed({ rows, label }) {
 }
 
 function DashboardDetails({ data, now, projects, transactions }) {
+  const revenueGradient = useId().replace(/:/g, '')
   const { currency: code, dateFormat } = data.settings
   const day = new Intl.DateTimeFormat(dateFormat, { dateStyle: 'medium' })
   const time = new Intl.DateTimeFormat(dateFormat, { hour: 'numeric', minute: '2-digit' })
   const topProjects = projects.slice(0, 5)
-  const maxRevenue = topProjects[0]?.revenue || 1
   const recentActivity = transactions.slice(0, 8).map(row => {
     const device = deviceFor(data, row.deviceId)
     const positive = row.status === 'Successful'
@@ -271,13 +271,21 @@ function DashboardDetails({ data, now, projects, transactions }) {
   })
   return <div className="demo-section-grid demo-dashboard-details">
     <DashboardPanel id="dashboard-top-revenue" title="Top Revenue Projects">
-      {topProjects.length ? <ol className="demo-project-ranking">
-        {topProjects.map(project => <li key={project.id}>
-          <Link to={'/projects/' + project.id}>{project.name}</Link>
-          <span className="demo-ranking-track" aria-hidden="true"><span style={{ width: (project.revenue / maxRevenue * 100) + '%' }} /></span>
-          <strong>{money(project.revenue, code)}</strong>
-        </li>)}
-      </ol> : <p className="demo-empty">No projects to display.</p>}
+      {topProjects.length ? <div className="demo-project-revenue-graph"><ResponsiveContainer width="100%" height="100%" minWidth={0}>
+        <BarChart data={topProjects} layout="vertical" barCategoryGap="4%" margin={{ top: 0, right: 30, left: 0, bottom: 0 }}>
+          <defs><linearGradient id={revenueGradient} x1="0" y1="0" x2="1" y2="0">
+            <stop offset="0%" stopColor="#28b6df" /><stop offset="100%" stopColor="#397df1" />
+          </linearGradient></defs>
+          <CartesianGrid horizontal vertical={false} stroke="var(--border-color)" strokeDasharray="3 4" />
+          <XAxis type="number" tick={{ fontSize: 12, fill: 'var(--text-secondary)' }} tickLine={false}
+            axisLine={{ stroke: 'var(--demo-line)' }} tickFormatter={value => Number(value).toLocaleString('en-IN')} />
+          <YAxis type="category" dataKey="name" width={130} tick={{ fontSize: 12, fill: 'var(--text-secondary)' }}
+            tickLine={false} axisLine={false} interval={0} reversed />
+          <Tooltip contentStyle={tooltipStyle} itemStyle={tooltipTextStyle} labelStyle={tooltipTextStyle}
+            formatter={value => [money(value, code), 'Revenue']} />
+          <Bar dataKey="revenue" fill={'url(#' + revenueGradient + ')'} radius={[0, 10, 10, 0]} barSize={30} isAnimationActive={false} />
+        </BarChart>
+      </ResponsiveContainer></div> : <p className="demo-empty">No projects to display.</p>}
     </DashboardPanel>
     <DashboardPanel id="dashboard-recent-activity" title="Recent Activity" destination="/transactions">
       <DashboardFeed rows={recentActivity} label="Recent machine payments" />

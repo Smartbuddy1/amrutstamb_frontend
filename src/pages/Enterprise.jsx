@@ -44,6 +44,9 @@ function EnterpriseFilters({ data, filters, change, apply, requireClient = false
     {!requireClient && <div className="demo-enterprise-period">
       {periodType}{periodValue}<Btn primary type="submit"><FilterIcon size={17} /> Apply Filter</Btn>
     </div>}
+    {requireClient && <div className="demo-actions demo-analytics-filter-actions">
+      <Btn primary type="submit"><FilterIcon size={17} /> Apply Filter</Btn>
+    </div>}
   </form>
 }
 
@@ -106,7 +109,8 @@ export function EnterpriseReports() {
 export function Analytics() {
   const { data, now } = useDemo()
   const [filters, change] = useReportFilters()
-  const transactions = filters.client ? data.transactions.filter(row => matchesScope(data, now, filters, row)) : []
+  const [applied, setApplied] = useState(initial)
+  const transactions = applied.client ? data.transactions.filter(row => matchesScope(data, now, applied, row)) : []
   const months = ['Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec', 'Jan', 'Feb', 'Mar']
   const monthKey = value => {
     const date = new Date(value)
@@ -134,7 +138,7 @@ export function Analytics() {
   const usageSeries = modes.map(mode => ({
     name: mode.label + ' Usage', data: monthly(usageRows, () => 1, mode.key),
   }))
-  const options = reportOptions(data, now, filters)
+  const options = reportOptions(data, now, applied)
   const headers = ['Month', ...revenueSeries.map(item => item.name), ...usageSeries.map(item => item.name)]
   const rows = revenueSeries[0].data.map((row, index) => [row.name,
     ...revenueSeries.map(item => item.data[index].value), ...usageSeries.map(item => item.data[index].value)])
@@ -145,8 +149,8 @@ export function Analytics() {
         <Download size={17} /> PDF
       </Btn>
     </div>}>
-    <EnterpriseFilters data={data} filters={filters} change={change} requireClient />
-    {!filters.client ? <div className="demo-section demo-analytics-empty">Please select a Client to view the analytics.</div> :
+    <EnterpriseFilters data={data} filters={filters} change={change} apply={() => setApplied(filters)} requireClient />
+    {!applied.client ? <div className="demo-section demo-analytics-empty">Please select a Client to view the analytics.</div> :
       <div className="demo-chart-grid analytics-chart-grid">
         <PaymentModeChart title="Yearly Transaction Revenue (₹)" series={revenueSeries} currency={data.settings.currency} />
         <PaymentModeChart title="Yearly Usage Count" series={usageSeries} />

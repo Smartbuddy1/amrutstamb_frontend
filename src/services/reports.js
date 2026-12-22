@@ -70,10 +70,11 @@ export function overviewCharts(data, now) {
   for (const row of paid(data.transactions)) {
     days.get(dateKey(row.createdAt))?.push(row)
   }
-  const statusCounts = { Online: 0, Offline: 0, Maintenance: 0, Inactive: 0 }
+  const statusCounts = { Active: 0, Inactive: 0, Maintenance: 0 }
   for (const device of data.devices.filter(item => item.status !== 'Archived')) {
-    const status = availability(data, device, now)
-    statusCounts[Object.hasOwn(statusCounts, status) ? status : 'Online']++
+    const status = device.manualMaintenance || availability(data, device, now) === 'Maintenance'
+      ? 'Maintenance' : device.status === 'Active' ? 'Active' : 'Inactive'
+    statusCounts[status]++
   }
   return {
     dailyRevenue: [...days].map(([date, rows]) => ({ date, value: revenue(rows) })),

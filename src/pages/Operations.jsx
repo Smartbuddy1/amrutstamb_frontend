@@ -7,7 +7,7 @@ import { Btn, Details, ExportButtons, Filter, IconAction, Page, RecordForm, Reco
 import { useDemo } from '../context/DemoContext.jsx'
 import { maintenanceStatuses, roles } from '../mock/seed.js'
 import { maintenance, notifications, users } from '../services/demo.js'
-import { deviceFor, matches, nameOf, projectFor } from '../services/selectors.js'
+import { clientDirectory, deviceFor, matches, nameOf, projectFor } from '../services/selectors.js'
 import { activityColumns } from './Configuration.jsx'
 
 export const deviceCol = (data) => col('Amrut Sthambh', row => nameOf(deviceFor(data, row.deviceId)))
@@ -29,7 +29,8 @@ const statuses = ['Active', 'Inactive']
 export const field = (key, label, props = {}) => ({ key, label, ...props })
 export const select = (key, label, options, props = {}) => field(key, label, { options, ...props })
 const required = { required: true }
-const newUser = { role: 'Operator', status: 'Active', projectIds: [] }
+const userRoles = [...new Set([...roles, 'HR', 'Maintenance Head'])]
+const newUser = { role: 'Maintenance Head', status: 'Active', projectIds: [] }
 export function OperationPanel({ mode, projectId, deviceId, directory = false }) {
   const { data } = useDemo()
   const [filters, change] = useFilters()
@@ -61,10 +62,15 @@ export function OperationPanel({ mode, projectId, deviceId, directory = false })
     field('technician', 'Assigned technician'), select('status', 'Status', opts(maintenanceStatuses), required),
     field('notes', 'Resolution notes', { textarea: true }),
   ] : [
-    field('name', 'Full name', required), field('email', 'Email', { ...required, type: 'email' }),
-    field('phone', 'Contact number', { ...required, type: 'tel', pattern: '[+0-9 \\(\\)\\-]{7,20}' }),
-    select('role', 'Role', opts(roles), required), select('projectIds', 'Assigned projects', opts(data.projects), { multiple: true }),
-    select('status', 'Account status', opts(statuses), required),
+    field('name', 'Name', { ...required, placeholder: 'e.g. John Doe' }),
+    field('phone', 'Mobile Number', { ...required, type: 'tel', placeholder: '10-digit mobile', pattern: '[0-9]{10}' }),
+    field('email', 'Email', { type: 'email', placeholder: 'Email address' }),
+    field('password', 'Password', { ...(!recordBeingEdited?.id ? required : {}), type: 'password', placeholder: 'Login password', minLength: 8 }),
+    select('role', 'Role', opts(userRoles), required),
+    select('state', 'Assign State', [['', '-- All States --'], ...opts([...new Set(data.projects.map(row => row.state).filter(Boolean))])]),
+    select('clientId', 'Assign Client', [['', '-- All Clients --'], ...opts(clientDirectory(data))]),
+    select('projectId', 'Assign Project', [['', '-- All Projects --'], ...opts(data.projects)]),
+    select('status', 'Status', opts(statuses), required),
   ]
   return <div className="demo-stack">
     <div className={directory ? 'demo-reference-actions' : 'demo-section-heading'}>
@@ -99,9 +105,12 @@ export function OperationPanel({ mode, projectId, deviceId, directory = false })
         onClick={() => run(() => notifications.mark(row.id), 'Notification marked read')} />}
     </>} />
     {detail && <Modal isOpen title={detail.id} onClose={() => setShown(null)}><Details columns={columns} row={detail} /></Modal>}
-    {editing && <RecordForm title={(editing.id ? 'Edit ' : 'Add ') + (work ? 'maintenance record' : 'user')}
-      schema={schema} initial={editing} close={() => { setEditing(null); closeShortcut() }}
-      save={values => (work ? maintenance : users).save(values, editing.id)} />}
+    {editing && <RecordForm title={work ? (editing.id ? 'Edit maintenance record' : 'Add maintenance record')
+      : editing.id ? 'Edit User' : 'Add New User'}
+      schema={schema} initial={people ? { ...editing, projectId: editing.projectIds?.[0] || '' } : editing}
+      close={() => { setEditing(null); closeShortcut() }}
+      save={values => work ? maintenance.save(values, editing.id)
+        : users.save({ ...values, projectIds: values.projectId ? [values.projectId] : [] }, editing.id)} />}
   </div>
 }
 
