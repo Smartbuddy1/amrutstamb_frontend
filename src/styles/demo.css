@@ -429,6 +429,39 @@ body:has(.demo-dialog[open]) .demo-layout .page-content { overflow: hidden; }
   .demo-stat-grid-headline .demo-stat { --headline-icon: 35px; padding: .85rem; }
   .demo-stat-context { font-size: .82rem; }
   .demo-table-compact th, .demo-table-compact td { padding: .5rem .6rem; }
+  .demo-overview-charts, .demo-dashboard-details { grid-template-columns: minmax(0, 1fr); }
+  .demo-reference-page .dashboard-header { display: flex; flex-direction: column; gap: .8rem; }
+  .demo-reference-page .dashboard-header > .demo-actions { width: 100%; align-self: stretch; }
+  .demo-reference-page .dashboard-header > .demo-actions > *,
+  .demo-reference-page .dashboard-header > .demo-actions .demo-button { flex: 1 1 auto; justify-content: center; }
+  .demo-reference-actions { justify-content: stretch; }
+  .demo-reference-actions > .demo-button { width: 100%; justify-content: center; }
+  .demo-reference-tabs { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+  .demo-reference-tabs::-webkit-scrollbar { display: none; }
+  .demo-reference-tabs > * { flex: 0 0 auto; }
+  .demo-reference-page .demo-table-card { padding: .35rem; min-width: 0; }
+  .demo-reference-page .demo-table-wrap { width: 100%; max-width: 100%; overflow-x: auto; overscroll-behavior-inline: contain; }
+  .demo-reference-page .demo-table { width: max-content; min-width: 680px; table-layout: auto; }
+  .demo-reference-page .demo-table th, .demo-reference-page .demo-table td {
+    padding: .65rem .75rem; white-space: nowrap; overflow-wrap: normal; word-break: normal;
+  }
+  .demo-reference-page .demo-table td { max-width: 260px; }
+  .demo-reference-page .demo-table td.demo-table-actions { position: sticky; right: 0; }
+  .demo-enterprise-filters { padding: .9rem; gap: .9rem; }
+  .demo-enterprise-period { grid-template-columns: minmax(0, 1fr); }
+  .demo-enterprise-period fieldset { padding: 0; }
+  .demo-stat-grid { gap: .65rem; }
+  .demo-stat-grid-headline .demo-stat { min-width: 0; gap: .4rem; }
+  .demo-stat-grid-headline .demo-stat h3 { font-size: .94rem; }
+  .demo-stat-grid-headline .demo-stat-context { font-size: .72rem; padding-inline: .45rem; }
+  .demo-chart .demo-graph, .demo-overview-graph { height: 245px; }
+  .demo-chart-grid > .demo-chart { padding: .9rem; }
+  .demo-project-card .demo-section-heading { align-items: flex-start; }
+  .demo-project-card .demo-section-heading > * { min-width: 0; }
+  .demo-dialog.demo-project-create { width: calc(100% - .5rem); max-height: 96dvh; }
+  .demo-dialog .modal-body { padding: .85rem; }
+  .demo-modal-actions { position: sticky; bottom: 0; padding: .75rem 0 .15rem; background: var(--demo-panel); }
+  .demo-modal-actions > .demo-button { min-width: 0; flex: 1 1 0; justify-content: center; }
 }
 @media (max-width: 380px) {
   .demo-stat { padding: .7rem; }
