@@ -1,0 +1,155 @@
+﻿import { useState } from 'react'
+import { Activity, Download, Filter as FilterIcon, IndianRupee, Printer, TriangleAlert } from 'lucide-react'
+import { Btn, ExportButtons, Field, Filter, Page, RecordTable, calendar, col, currency, run, toRows, visibleTableColumns } from '../components/DemoUI.jsx'
+import { useDemo } from '../context/DemoContext.jsx'
+import { clientDirectory, clientKey, dateKey, deviceFor, nameOf, paid, projectFor, revenue } from '../services/selectors.js'
+import { financialYearBounds, group, sessionRows, series } from '../services/reports.js'
+import { exportToPDF, printDocument } from '../utils/exportUtils.js'
+import { PaymentModeChart } from './Dashboard.jsx'
+import { maintenanceColumns } from './Operations.jsx'
+
+const tabs = [
+  ['revenue', 'Revenue Report', IndianRupee],
+  ['usage', 'Footfall (Usage) Report', Activity],
+  ['maintenance', 'Maintenance Status', TriangleAlert],
+]
+const initial = { client: '', machine: '', mode: 'year', year: '0', from: '', to: '' }
+function useReportFilters() {
+  const [filters, setFilters] = useState(initial)
+  return [filters, (key, value) => setFilters(current => ({ ...current, [key]: value, ...(key === 'client' ? { machine: '' } : {}) }))]
+}
+function EnterpriseFilters({ data, filters, change, apply, requireClient = false }) {
+  const clients = clientDirectory(data)
+  const machines = data.devices.filter(device => !!projectFor(data, device.projectId) && (!filters.client ||
+    clientKey(projectFor(data, device.projectId)?.client) === filters.client))
+  const periodType = <fieldset><legend>Filter Type</legend><div className="demo-actions">
+    <label><input type="radio" name="report-period" checked={filters.mode === 'year'} onChange={() => change('mode', 'year')} /> Financial Year</label>
+    <label><input type="radio" name="report-period" checked={filters.mode === 'range'} onChange={() => change('mode', 'range')} /> Date Range</label>
+  </div></fieldset>
+  const periodValue = filters.mode === 'year' ? <Filter label="Financial Year" value={filters.year} onChange={value => change('year', value)}
+    options={[[ '0', 'Current FY (Apr-Mar)' ], ['1', 'Previous FY (Apr-Mar)'], ['2', 'Two financial years ago']]} /> :
+    <div className="demo-form-grid">
+      <Field label="From" type="date" value={filters.from} max={filters.to || undefined} onChange={event => change('from', event.target.value)} />
+      <Field label="To" type="date" value={filters.to} min={filters.from || undefined} onChange={event => change('to', event.target.value)} />
+    </div>
+  return <form className="demo-section demo-enterprise-filters" onSubmit={event => { event.preventDefault(); apply?.() }}>
+    {requireClient && <div className="demo-enterprise-period">{periodType}</div>}
+    <div className={requireClient ? 'demo-enterprise-period' : 'demo-form-grid'}>
+      <Filter label="Client Name" value={filters.client} onChange={value => change('client', value)}
+        options={[[ '', requireClient ? 'Select Client' : 'All Clients'], ...clients.map(row => [clientKey(row.name), row.name])]} />
+      <Filter label="Machine ID" value={filters.machine} onChange={value => change('machine', value)}
+        options={[[ '', 'All Machines' ], ...machines.map(row => [row.id, row.deviceId])]} />
+      {requireClient && periodValue}
+    </div>
+    {!requireClient && <div className="demo-enterprise-period">
+      {periodType}{periodValue}<Btn primary type="submit"><FilterIcon size={17} /> Apply Filter</Btn>
+    </div>}
+  </form>
+}
+
+function matchesScope(data, now, filters, row) {
+  if (filters.client && clientKey(projectFor(data, row.projectId)?.client) !== filters.client) return false
+  if (filters.machine && filters.machine !== row.deviceId) return false
+  const date = dateKey(row.createdAt)
+  const [from, to] = filters.mode === 'year' ? financialYearBounds(now, Number(filters.year)) : [filters.from, filters.to]
+  return (!from || date >= from) && (!to || date <= to)
+}
+function reportOptions(data, now, filters) {
+  const client = clientDirectory(data).find(item => clientKey(item.name) === filters.client)
+  const machine = deviceFor(data, filters.machine)
+  const [from, to] = filters.mode === 'year' ? financialYearBounds(now, Number(filters.year)) : [filters.from, filters.to]
+  return { filters: [client?.name, machine?.deviceId, (from || to) && ((from || 'Any date') + ' to ' + (to || 'Any date'))].filter(Boolean).join(' · ') }
+}
+function groupedDaily(rows, summarize) {
+  return group(rows, row => dateKey(row.createdAt) + '/' + row.deviceId).map(({ label, items }) => ({
+    id: label, day: label.split('/')[0], deviceId: items[0].deviceId, ...summarize(items),
+  })).sort((left, right) => right.day.localeCompare(left.day))
+}
+function getReport(data, now, filters, kind) {
+  const scoped = row => matchesScope(data, now, filters, row)
+  if (kind === 'maintenance') return { columns: maintenanceColumns(data), rows: data.maintenance.filter(scoped) }
+  const machine = col('Machine ID', row => deviceFor(data, row.deviceId)?.deviceId)
+  if (kind === 'usage') return {
+    columns: [col('Date', 'day'), machine, col('Completed sessions', 'sessions'), col('Shower duration (s)', 'duration')],
+    rows: groupedDaily(sessionRows(data, now).filter(row => row.state === 'Completed' && scoped(row)), items => ({
+      sessions: items.length, duration: items.reduce((sum, row) => sum + row.duration, 0),
+    })),
+  }
+  return {
+    columns: [col('Date', 'day'), machine, col('Total transactions', 'count'), currency('Total revenue', 'revenue', data.settings.currency)],
+    rows: groupedDaily(data.transactions.filter(scoped), items => ({ count: items.length, revenue: revenue(items) })),
+  }
+}
+
+export function EnterpriseReports() {
+  const { data, now } = useDemo()
+  const [kind, setKind] = useState('revenue')
+  const [filters, change] = useReportFilters()
+  const [applied, setApplied] = useState(initial)
+  const { columns, rows } = getReport(data, now, applied, kind)
+  const title = tabs.find(([id]) => id === kind)[1]
+  const options = reportOptions(data, now, applied)
+  const pdfColumns = visibleTableColumns(columns)
+  const print = () => run(() => printDocument(title, pdfColumns.map(column => column.label), toRows(pdfColumns, rows), options))
+  return <Page className="demo-reference-page" title="Enterprise Reports" description="Generate and export detailed analytics."
+    actions={<div className="demo-actions"><Btn onClick={print}><Printer size={17} /> Print</Btn>
+      <ExportButtons title={title} columns={columns} rows={rows} options={options} excelFirst /></div>}>
+    <nav className="demo-reference-tabs" aria-label="Reports">
+      {tabs.map(([id, label, Icon]) => <button type="button" key={id} aria-pressed={kind === id}
+        className={kind === id ? 'is-current' : ''} onClick={() => setKind(id)}><Icon size={20} /> {label}</button>)}
+    </nav>
+    <EnterpriseFilters data={data} filters={filters} change={change} apply={() => setApplied(filters)} />
+    <RecordTable key={kind} columns={columns} rows={rows} />
+  </Page>
+}
+
+export function Analytics() {
+  const { data, now } = useDemo()
+  const [filters, change] = useReportFilters()
+  const transactions = filters.client ? data.transactions.filter(row => matchesScope(data, now, filters, row)) : []
+  const months = ['Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec', 'Jan', 'Feb', 'Mar']
+  const monthKey = value => {
+    const date = new Date(value)
+    return (date.getMonth() + 9) % 12
+  }
+  const modes = [
+    { key: 'Coin Acceptor', label: 'Coin' },
+    { key: 'UPI (QR Code)', label: 'UPI' },
+    { key: 'Free (Button)', label: 'Free' },
+  ]
+  const monthly = (rows, metric, mode) => {
+    const values = new Map()
+    for (const row of rows) {
+      const month = monthKey(row.createdAt)
+      const paymentMode = row.paymentMode || 'UPI (QR Code)'
+      if (paymentMode !== mode) continue
+      values.set(month, (values.get(month) || 0) + metric(row))
+    }
+    return months.map((name, index) => ({ name, value: values.get(index) || 0 }))
+  }
+  const revenueSeries = modes.slice(0, 2).map(mode => ({
+    name: mode.label + ' Amount (₹)', data: monthly(transactions, row => row.status === 'Successful' ? row.amount : 0, mode.key),
+  }))
+  const usageRows = paid(transactions)
+  const usageSeries = modes.map(mode => ({
+    name: mode.label + ' Usage', data: monthly(usageRows, () => 1, mode.key),
+  }))
+  const options = reportOptions(data, now, filters)
+  const headers = ['Month', ...revenueSeries.map(item => item.name), ...usageSeries.map(item => item.name)]
+  const rows = revenueSeries[0].data.map((row, index) => [row.name,
+    ...revenueSeries.map(item => item.data[index].value), ...usageSeries.map(item => item.data[index].value)])
+  return <Page className="demo-reference-page" title="Graphical Analytics"
+    actions={<div className="demo-actions">
+      <Btn disabled={!rows.length} onClick={() => run(() => printDocument('Graphical Analytics', headers, rows, options))}><Printer size={17} /> Print</Btn>
+      <Btn className="demo-export-pdf" disabled={!rows.length} onClick={() => run(() => exportToPDF('Graphical Analytics', headers, rows, options))}>
+        <Download size={17} /> PDF
+      </Btn>
+    </div>}>
+    <EnterpriseFilters data={data} filters={filters} change={change} requireClient />
+    {!filters.client ? <div className="demo-section demo-analytics-empty">Please select a Client to view the analytics.</div> :
+      <div className="demo-chart-grid analytics-chart-grid">
+        <PaymentModeChart title="Yearly Transaction Revenue (₹)" series={revenueSeries} currency={data.settings.currency} />
+        <PaymentModeChart title="Yearly Usage Count" series={usageSeries} />
+      </div>}
+  </Page>
+}
