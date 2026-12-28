@@ -65,19 +65,22 @@ export function overviewCharts(data, now) {
   for (let offset = 6; offset >= 0; offset--) {
     const date = new Date(now)
     date.setDate(date.getDate() - offset)
-    days.set(dateKey(date), [])
+    days.set(dateKey(date), { upi: 0, coin: 0 })
   }
   for (const row of paid(data.transactions)) {
-    days.get(dateKey(row.createdAt))?.push(row)
+    const day = days.get(dateKey(row.createdAt))
+    if (!day) continue
+    if (row.paymentMode === 'Coin Acceptor') day.coin += row.amount || 0
+    else day.upi += row.amount || 0
   }
   const statusCounts = { Active: 0, Inactive: 0, Maintenance: 0 }
   for (const device of data.devices.filter(item => item.status !== 'Archived')) {
-    const status = device.manualMaintenance || availability(data, device, now) === 'Maintenance'
-      ? 'Maintenance' : device.status === 'Active' ? 'Active' : 'Inactive'
+    const state = availability(data, device, now)
+    const status = state === 'Maintenance' ? 'Maintenance' : state === 'Inactive' ? 'Inactive' : 'Active'
     statusCounts[status]++
   }
   return {
-    dailyRevenue: [...days].map(([date, rows]) => ({ date, value: revenue(rows) })),
+    dailyRevenue: [...days].map(([date, amounts]) => ({ date, value: amounts.upi + amounts.coin })),
     machineStatus: Object.entries(statusCounts).map(([name, value]) => ({ name, value })),
   }
 }

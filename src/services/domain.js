@@ -325,6 +325,12 @@ export const clients = {
   save: (values, existingId) => mutate(data => {
     const directory = clientDirectory(data)
     requireText(values.name)
+    requireText(values.phone)
+    if (!/^\d{10}$/.test(values.phone)) fail('Phone number must contain exactly 10 digits.')
+    if (!existingId) requireText(values.passwordCredential?.hash)
+    for (const field of ['address', 'state', 'district', 'city', 'type', 'logo']) requireText(values[field])
+    if (values.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(values.email)) fail('Enter a valid email address.')
+    if (values.contactMobile && !/^\d{10}$/.test(values.contactMobile)) fail('Contact mobile must contain exactly 10 digits.')
     if (directory.some(client => client.id !== existingId && clientKey(client.name) === clientKey(values.name))) fail('This client name is already in use.')
     const existing = directory.find(client => client.id === existingId)
     const record = existing || { id: id('CLIENT'), status: 'Active' }

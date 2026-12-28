@@ -48,7 +48,7 @@ export function Page({ title, description, actions, children, className = '' }) 
   </div>
 }
 export function Badge({ value }) {
-  const kind = ['Available', 'Active', 'Online', 'Successful', 'Completed', 'Enabled', 'Resolved', 'Read', 'Healthy'].includes(value) ? 'good'
+  const kind = ['Available', 'Active', 'Ready', 'Online', 'Successful', 'Completed', 'Enabled', 'Resolved', 'Read', 'Healthy'].includes(value) ? 'good'
     : ['Offline', 'Critical', 'Failed', 'Activation Failed'].includes(value) ? 'bad'
       : ['Maintenance', 'Warning', 'Pending', 'Open', 'Assigned', 'In Progress', 'Waiting for Activation'].includes(value) ? 'warn'
         : ['Busy', 'Running', 'Activated', 'Unread', 'Info'].includes(value) ? 'info' : 'neutral'

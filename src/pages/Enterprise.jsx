@@ -1,4 +1,5 @@
-﻿import { useState } from 'react'
+import { useState } from 'react'
+import { useOutletContext } from 'react-router-dom'
 import { Activity, Download, Filter as FilterIcon, IndianRupee, Printer, TriangleAlert } from 'lucide-react'
 import { Btn, ExportButtons, Field, Filter, Page, RecordTable, calendar, col, currency, run, toRows, visibleTableColumns } from '../components/DemoUI.jsx'
 import { useDemo } from '../context/DemoContext.jsx'
@@ -18,7 +19,7 @@ function useReportFilters() {
   const [filters, setFilters] = useState(initial)
   return [filters, (key, value) => setFilters(current => ({ ...current, [key]: value, ...(key === 'client' ? { machine: '' } : {}) }))]
 }
-function EnterpriseFilters({ data, filters, change, apply, requireClient = false }) {
+function EnterpriseFilters({ data, filters, change, apply, requireClient = false, lockedClientName = '' }) {
   const clients = clientDirectory(data)
   const machines = data.devices.filter(device => !!projectFor(data, device.projectId) && (!filters.client ||
     clientKey(projectFor(data, device.projectId)?.client) === filters.client))
@@ -35,8 +36,10 @@ function EnterpriseFilters({ data, filters, change, apply, requireClient = false
   return <form className="demo-section demo-enterprise-filters" onSubmit={event => { event.preventDefault(); apply?.() }}>
     {requireClient && <div className="demo-enterprise-period">{periodType}</div>}
     <div className={requireClient ? 'demo-enterprise-period' : 'demo-form-grid'}>
-      <Filter label="Client Name" value={filters.client} onChange={value => change('client', value)}
-        options={[[ '', requireClient ? 'Select Client' : 'All Clients'], ...clients.map(row => [clientKey(row.name), row.name])]} />
+      {lockedClientName
+        ? <Field label="Client Name" value={lockedClientName} readOnly />
+        : <Filter label="Client Name" value={filters.client} onChange={value => change('client', value)}
+          options={[[ '', requireClient ? 'Select Client' : 'All Clients'], ...clients.map(row => [clientKey(row.name), row.name])]} />}
       <Filter label="Machine ID" value={filters.machine} onChange={value => change('machine', value)}
         options={[[ '', 'All Machines' ], ...machines.map(row => [row.id, row.deviceId])]} />
       {requireClient && periodValue}
@@ -86,12 +89,17 @@ function getReport(data, now, filters, kind) {
 
 export function EnterpriseReports() {
   const { data, now } = useDemo()
+  const session = useOutletContext()
+  const lockedClient = session?.role === 'Client'
+    ? clientDirectory(data).find(row => row.id === session.clientId) : null
   const [kind, setKind] = useState('revenue')
   const [filters, change] = useReportFilters()
   const [applied, setApplied] = useState(initial)
-  const { columns, rows } = getReport(data, now, applied, kind)
+  const reportFilters = lockedClient ? { ...filters, client: clientKey(lockedClient.name) } : filters
+  const reportApplied = lockedClient ? { ...applied, client: clientKey(lockedClient.name) } : applied
+  const { columns, rows } = getReport(data, now, reportApplied, kind)
   const title = tabs.find(([id]) => id === kind)[1]
-  const options = reportOptions(data, now, applied)
+  const options = reportOptions(data, now, reportApplied)
   const pdfColumns = visibleTableColumns(columns)
   const print = () => run(() => printDocument(title, pdfColumns.map(column => column.label), toRows(pdfColumns, rows), options))
   return <Page className="demo-reference-page" title="Enterprise Reports" description="Generate and export detailed analytics."
@@ -101,16 +109,22 @@ export function EnterpriseReports() {
       {tabs.map(([id, label, Icon]) => <button type="button" key={id} aria-pressed={kind === id}
         className={kind === id ? 'is-current' : ''} onClick={() => setKind(id)}><Icon size={20} /> {label}</button>)}
     </nav>
-    <EnterpriseFilters data={data} filters={filters} change={change} apply={() => setApplied(filters)} />
+    <EnterpriseFilters data={data} filters={reportFilters} change={change} apply={() => setApplied(reportFilters)} lockedClientName={lockedClient?.name} />
     <RecordTable key={kind} columns={columns} rows={rows} />
   </Page>
 }
 
 export function Analytics() {
   const { data, now } = useDemo()
+  const session = useOutletContext()
+  const lockedClient = session?.role === 'Client'
+    ? clientDirectory(data).find(row => row.id === session.clientId) : null
   const [filters, change] = useReportFilters()
   const [applied, setApplied] = useState(initial)
-  const transactions = applied.client ? data.transactions.filter(row => matchesScope(data, now, applied, row)) : []
+  const analyticsFilters = lockedClient ? { ...filters, client: clientKey(lockedClient.name) } : filters
+  const analyticsApplied = lockedClient ? { ...applied, client: clientKey(lockedClient.name) } : applied
+  const transactions = analyticsApplied.client
+    ? data.transactions.filter(row => matchesScope(data, now, analyticsApplied, row)) : []
   const months = ['Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec', 'Jan', 'Feb', 'Mar']
   const monthKey = value => {
     const date = new Date(value)
@@ -138,7 +152,7 @@ export function Analytics() {
   const usageSeries = modes.map(mode => ({
     name: mode.label + ' Usage', data: monthly(usageRows, () => 1, mode.key),
   }))
-  const options = reportOptions(data, now, applied)
+  const options = reportOptions(data, now, analyticsApplied)
   const headers = ['Month', ...revenueSeries.map(item => item.name), ...usageSeries.map(item => item.name)]
   const rows = revenueSeries[0].data.map((row, index) => [row.name,
     ...revenueSeries.map(item => item.data[index].value), ...usageSeries.map(item => item.data[index].value)])
@@ -149,8 +163,8 @@ export function Analytics() {
         <Download size={17} /> PDF
       </Btn>
     </div>}>
-    <EnterpriseFilters data={data} filters={filters} change={change} apply={() => setApplied(filters)} requireClient />
-    {!applied.client ? <div className="demo-section demo-analytics-empty">Please select a Client to view the analytics.</div> :
+    <EnterpriseFilters data={data} filters={analyticsFilters} change={change} apply={() => setApplied(analyticsFilters)} requireClient lockedClientName={lockedClient?.name} />
+    {!analyticsApplied.client ? <div className="demo-section demo-analytics-empty">Please select a Client to view the analytics.</div> :
       <div className="demo-chart-grid analytics-chart-grid">
         <PaymentModeChart title="Yearly Transaction Revenue (₹)" series={revenueSeries} currency={data.settings.currency} />
         <PaymentModeChart title="Yearly Usage Count" series={usageSeries} />

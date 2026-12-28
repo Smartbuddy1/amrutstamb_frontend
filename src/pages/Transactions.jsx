@@ -1,10 +1,11 @@
 ﻿import { useState } from 'react'
 import Modal from '../components/Modal.jsx'
+import { useOutletContext } from 'react-router-dom'
 import { Printer } from 'lucide-react'
 import { Btn, Details, ExportButtons, Filter, Page, RecordTable, ScopeFilters, SearchBox, calendar, col,
   currency, exportOptions, opts, qrTypes, run, searchRows, statusCol, toRows, useFilters, visibleTableColumns } from '../components/DemoUI.jsx'
 import { useDemo } from '../context/DemoContext.jsx'
-import { deviceFor, matches, nameOf, projectFor, revenue, sessionState } from '../services/selectors.js'
+import { clientDirectory, deviceFor, matches, nameOf, projectFor, revenue, sessionState } from '../services/selectors.js'
 import { exportToPDF, printDocument } from '../utils/exportUtils.js'
 
 const dateAndTime = new Intl.DateTimeFormat('en-GB', {
@@ -36,6 +37,8 @@ export function transactionRows(data, now) {
 }
 export function TransactionPanel({ projectId, deviceId, recent = false, directory = false }) {
   const { data, now } = useDemo()
+  const session = useOutletContext()
+  const client = session?.role === 'Client' ? clientDirectory(data).find(row => row.id === session.clientId) : null
   const [filters, change] = useFilters()
   const [selected, setSelected] = useState(null)
   const [receipt, setReceipt] = useState(false)
@@ -47,7 +50,10 @@ export function TransactionPanel({ projectId, deviceId, recent = false, director
   const full = transactionColumns(data)
   const records = transactionRows(data, now).filter(row => visiblePaymentStatuses.includes(row.status))
   const searchColumns = directory ? [...columns, col('Client', row => projectFor(data, row.projectId)?.client)] : columns
-  const filtered = searchRows(records.filter(row => matches(row, active)), searchColumns, filters.query || '')
+  const clientProjectIds = client ? data.projects.filter(project => project.client === client.name).map(project => project.id) : null
+  const clientDeviceIds = client ? data.devices.filter(device => clientProjectIds.includes(device.projectId)).map(device => device.id) : null
+  const filtered = searchRows(records.filter(row => matches(row, active) &&
+    (!clientDeviceIds || clientDeviceIds.includes(row.deviceId))), searchColumns, filters.query || '')
   const rows = recent ? filtered.slice(0, 5) : filtered
   const record = records.find(row => row.id === selected)
   function downloadReceipt(row) {

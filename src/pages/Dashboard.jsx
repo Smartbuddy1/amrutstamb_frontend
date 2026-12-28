@@ -1,6 +1,6 @@
 ﻿import { useId } from 'react'
-import { Bar, BarChart, CartesianGrid, Cell, LabelList, Line, LineChart, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis, Legend } from 'recharts'
-import { Link } from 'react-router-dom'
+import { Bar, BarChart, CartesianGrid, Cell, Line, LineChart, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis, Legend } from 'recharts'
+import { Link, useOutletContext } from 'react-router-dom'
 import { Activity, ArrowRight, BarChart3, CircleCheck, CirclePlus, CircleX, ClipboardList, Clock3, Droplets,
   Folder, FolderPlus, Monitor, QrCode, ScanLine, Tag, UserRoundPlus, Users, Wallet, Wifi, WifiOff, Wrench } from 'lucide-react'
 import { Badge, Page, calendar, col, statusCol } from '../components/DemoUI.jsx'
@@ -82,7 +82,7 @@ export function SummaryCards({ stats, currency: code }) {
     </article>
   })}</div>
 }
-function OverviewMetrics({ data, records, now }) {
+function OverviewMetrics({ data, records, now, isClient }) {
   const today = dateKey(now)
   const todayPayments = records.transactions.filter(row => dateKey(row.createdAt) === today)
   const success = paid(todayPayments).length
@@ -95,7 +95,7 @@ function OverviewMetrics({ data, records, now }) {
   const online = machines.filter(device => device.connection === 'Online').length
   const maintenance = records.stats.find(([name]) => name === 'Devices Under Maintenance')[1]
   const openRecords = data.maintenance.filter(row => !['Closed', 'Resolved'].includes(row.status)).length
-  const cards = [
+  const allCards = [
     ['Total Clients', clientCount, 'Client directory', Users, 'blue', '/users'],
     ['Total Projects', records.projects.length, activeProjects + ' active', FolderPlus, 'amber', '/projects', 'View projects'],
     ['Total Machines', machines.length, online + ' online', Monitor, 'violet', '/machines'],
@@ -107,15 +107,20 @@ function OverviewMetrics({ data, records, now }) {
     ['Failed (Today)', failed, failed ? 'Needs review' : 'No failures', CircleX, 'red', '/transactions'],
     ['Maintenance', maintenance, openRecords + (openRecords === 1 ? ' open record' : ' open records'), Wrench, 'red', '/maintenance'],
   ]
-  return <div className="demo-stat-grid demo-stat-grid-headline">{cards.map(([label, value, hint, Icon, tone, to, action]) =>
-    <article className={'demo-stat demo-stat-' + tone} key={label}>
+  const cards = isClient ? allCards.filter(([label]) => !['Total Clients', 'Unassigned Machines'].includes(label)) : allCards
+  return <div className="demo-stat-grid demo-stat-grid-headline">{cards.map(([label, value, hint, Icon, tone, to, action]) => {
+    const content = <>
       <div className="demo-stat-copy">
         <h3>{label}</h3><strong>{value.toLocaleString(data.settings.dateFormat)}</strong>
-        {to ? <Link className="demo-stat-context" to={to} aria-label={action || label + ' · ' + hint}>{hint}</Link>
-          : <span className="demo-stat-context">{hint}</span>}
+        <span className="demo-stat-context">{hint}</span>
       </div>
       <span className="demo-stat-icon" aria-hidden="true"><Icon /></span>
-    </article>)}</div>
+    </>
+    const className = 'demo-stat demo-stat-' + tone + (to ? ' demo-stat-link' : '')
+    return to ? <Link className={className} key={label} to={to} aria-label={action || label + ' · ' + hint}>
+      {content}
+    </Link> : <article className={className} key={label}>{content}</article>
+  })}</div>
 }
 export function projectSummary(data, transactions, projects) {
   return projects.map(project => {
@@ -170,7 +175,6 @@ const statusColors = { Active: '#10b981', Maintenance: '#f59e0b', Inactive: '#ef
 const axisTick = { fill: 'var(--text-secondary)', fontSize: 12 }
 function OverviewCharts({ data, now }) {
   const { dailyRevenue, machineStatus } = overviewCharts(data, now)
-  const gradient = useId()
   const code = data.settings.currency
   const compactMoney = new Intl.NumberFormat('en-IN', { style: 'currency', currency: code, notation: 'compact', maximumFractionDigits: 1 })
   const currencySymbol = compactMoney.formatToParts(0).find(part => part.type === 'currency').value
@@ -181,23 +185,16 @@ function OverviewCharts({ data, now }) {
   return <div className="demo-chart-grid demo-overview-charts">
     <section className="demo-section demo-overview-chart" aria-labelledby="dashboard-daily-revenue">
       <h2 id="dashboard-daily-revenue">7-Day Daily Revenue ({currencySymbol})</h2>
-      <p>Daily collections over the last 7 days, including today.</p>
+      <p>Combined UPI and Coin collections across all machines for the last 7 days.</p>
       <div className="demo-overview-graph" aria-hidden="true">
         <ResponsiveContainer width="100%" height="100%">
           <BarChart data={days} margin={{ top: 15, right: 6, left: 4, bottom: 6 }}>
-            <defs><linearGradient id={gradient} x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor="#3b82f6" />
-              <stop offset="100%" stopColor="#8b5cf6" stopOpacity={0.8} />
-            </linearGradient></defs>
             <CartesianGrid vertical={false} stroke="var(--demo-line)" strokeDasharray="4 4" />
             <XAxis dataKey="name" tick={axisTick} tickLine={false} axisLine={false} />
             <YAxis tick={axisTick} tickFormatter={value => compactMoney.format(value)} tickLine={false} axisLine={false} width={54} />
             <Tooltip contentStyle={tooltipStyle} itemStyle={tooltipTextStyle} labelStyle={tooltipTextStyle}
               cursor={{ fill: 'var(--table-hover)' }} formatter={value => money(value, code)} />
-            <Bar dataKey="value" name="Revenue" fill={'url(#' + gradient + ')'} radius={[7, 7, 0, 0]} maxBarSize={48} isAnimationActive={false}>
-              <LabelList dataKey="value" position="top" fill="var(--text-primary)" fontSize={11}
-                formatter={value => value > 0 ? compactMoney.format(value) : ''} />
-            </Bar>
+            <Bar dataKey="value" name="Total Revenue (UPI + Coin)" fill="#3b82f6" radius={[7, 7, 0, 0]} maxBarSize={48} isAnimationActive={false} />
           </BarChart>
         </ResponsiveContainer>
       </div>
@@ -254,13 +251,22 @@ function DashboardDetails({ data, now, projects, transactions }) {
   const { currency: code, dateFormat } = data.settings
   const day = new Intl.DateTimeFormat(dateFormat, { dateStyle: 'medium' })
   const time = new Intl.DateTimeFormat(dateFormat, { hour: 'numeric', minute: '2-digit' })
-  const topProjects = projects.slice(0, 5)
-  const recentActivity = transactions.slice(0, 8).map(row => {
+  const topProjects = [...projects].sort((a, b) => a.revenue - b.revenue).slice(0, 5)
+  const recentRows = transactions.filter(row => row.status === 'Successful')
+    .sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt))
+  const sevenDaysAgo = new Date(now)
+  sevenDaysAgo.setDate(sevenDaysAgo.getDate() - 6)
+  const freeTransactions = recentRows.filter(row => row.paymentMode === 'Free (Button)' &&
+    row.status === 'Successful' && dateKey(row.createdAt) >= dateKey(sevenDaysAgo)).length
+  const recentActivity = recentRows.slice(0, 8).map(row => {
     const device = deviceFor(data, row.deviceId)
     const positive = row.status === 'Successful'
     const refunded = row.status === 'Refunded'
+    const paymentMode = row.paymentMode || 'UPI (QR Code)'
+    const paymentLabel = paymentMode === 'Coin Acceptor' ? 'Coin' : paymentMode === 'Free (Button)' ? 'Free use' : 'UPI'
     return {
-      id: row.id, title: device?.name || 'Machine payment', detail: nameOf(projectFor(data, row.projectId)),
+      id: row.id, title: device?.name || 'Machine payment',
+      detail: nameOf(projectFor(data, row.projectId)) + ' · ' + paymentLabel,
       timestamp: row.createdAt,
       date: (dateKey(row.createdAt) === dateKey(now) ? time : day).format(new Date(row.createdAt)),
       icon: Wallet, tone: positive ? 'green' : 'blue',
@@ -288,18 +294,21 @@ function DashboardDetails({ data, now, projects, transactions }) {
       </ResponsiveContainer></div> : <p className="demo-empty">No projects to display.</p>}
     </DashboardPanel>
     <DashboardPanel id="dashboard-recent-activity" title="Recent Activity" destination="/transactions">
+      <p className="demo-free-usage-summary">Free transactions in the last 7 days: <strong>{freeTransactions}</strong></p>
       <DashboardFeed rows={recentActivity} label="Recent machine payments" />
     </DashboardPanel>
   </div>
 }
 
-export default function Dashboard() {
+export default function Dashboard({ session }) {
+  session = useOutletContext()
   const { data, now } = useDemo()
+  const isClient = session?.role === 'Client'
   const records = scopedDashboard(data, now, {})
   const projectRows = projectSummary(data, records.transactions, records.projects)
-  return <Page className="demo-overview" title={<>Welcome to <span>Dashboard</span></>} description="Hello Admin, here is your system overview.">
-    <OverviewMetrics data={data} records={records} now={now} />
-    <QuickActions />
+  return <Page className="demo-overview" title={<>Welcome to <span>Dashboard</span></>} description={'Hello ' + (isClient ? session.name : 'Admin') + ', here is your system overview.'}>
+    <OverviewMetrics data={data} records={records} now={now} isClient={isClient} />
+    {!isClient && <QuickActions />}
     <OverviewCharts data={data} now={now} />
     <DashboardDetails data={data} now={now} projects={projectRows} transactions={records.transactions} />
   </Page>

@@ -6,12 +6,14 @@ import { useDemo } from '../context/DemoContext.jsx'
 import { devices } from '../services/demo.js'
 import { clientDirectory, clientKey, projectFor } from '../services/selectors.js'
 
+import { useIndiaLocations } from '../services/useIndiaLocations.js'
+
 const modes = ['Free (Button)', 'Coin Acceptor', 'UPI (QR Code)']
 function Section({ title, children }) {
   return <section><h4>{title}</h4><div className="demo-form-grid">{children}</div></section>
 }
 
-export default function RegisterMachine({ projectId, states, close }) {
+export default function RegisterMachine({ projectId, close }) {
   const { data } = useDemo()
   const clients = clientDirectory(data).filter(row => row.status === 'Active')
   const project = projectFor(data, projectId)
@@ -22,9 +24,7 @@ export default function RegisterMachine({ projectId, states, close }) {
   const [error, setError] = useState('')
   const client = clients.find(row => row.id === clientId)
   const projects = data.projects.filter(row => row.status !== 'Archived' && client && clientKey(row.client) === clientKey(client.name))
-  const locations = [...data.projects, ...data.devices].filter(row => row.state === state)
-  const districts = [...new Set(locations.map(row => row.district).filter(Boolean))]
-  const cities = [...new Set(locations.filter(row => row.district === district).map(row => row.city).filter(Boolean))]
+  const { states, districts, cities } = useIndiaLocations(data, state, district)
 
   async function submit(event) {
     event.preventDefault()
@@ -60,15 +60,13 @@ export default function RegisterMachine({ projectId, states, close }) {
       <Section title="Location Details">
         <Field name="state" label="State" value={state} onChange={event => { setState(event.target.value); setDistrict('') }}
           options={[['', '-- Select State --'], ...opts(states)]} />
-        <Field name="district" label="District" list="machine-districts" placeholder="-- Select District --" disabled={!state}
+        <Field name="district" label="District" options={[['', '-- Select District --'], ...opts(districts)]} disabled={!state}
           value={district} onChange={event => setDistrict(event.target.value)} />
-        <Field key={state + district} name="city" label="City" list="machine-cities" disabled={!district} placeholder="-- Select City --" />
+        <Field key={state + district} name="city" label="City" disabled={!district} options={[['', '-- Select City --'], ...opts(cities)]} />
         <Field name="address" label="Address" textarea rows={2} />
         <div className="machine-wide"><Field name="location" label="Installation Address" textarea rows={2} /></div>
         <Field name="latitude" label="GPS Latitude" type="number" step="any" min="-90" max="90" placeholder="e.g. 19.0760" />
         <Field name="longitude" label="GPS Longitude" type="number" step="any" min="-180" max="180" placeholder="e.g. 72.8777" />
-        <datalist id="machine-districts">{districts.map(value => <option key={value} value={value} />)}</datalist>
-        <datalist id="machine-cities">{cities.map(value => <option key={value} value={value} />)}</datalist>
       </Section>
       <Section title="Timeline">
         <Field name="poDate" label="PO Date" type="date" />

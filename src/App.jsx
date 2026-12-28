@@ -14,14 +14,35 @@ import QrManagement from './pages/QrManagement.jsx'
 import Settings from './pages/Settings.jsx'
 import Transactions from './pages/Transactions.jsx'
 import UserManagement from './pages/UserManagement.jsx'
+import { useEffect, useState } from 'react'
+import { useLocation } from 'react-router-dom'
+
+function AuthenticatedApp() {
+  const [session, setSession] = useState(null)
+  const [status, setStatus] = useState('checking')
+  const location = useLocation()
+  useEffect(() => {
+    let active = true
+    fetch('/api/auth/session').then(response => response.json()).then(result => {
+      if (active) {
+        setSession(result)
+        setStatus(result.authenticated ? 'ready' : 'signed-out')
+      }
+    }).catch(() => { if (active) setStatus('offline') })
+    return () => { active = false }
+  }, [location.pathname])
+  if (status === 'checking') return <main className="login-loading">Checking sign-in…</main>
+  if (status !== 'ready') return <Navigate to="/login" replace state={{ reason: status }} />
+  return <DemoProvider><Layout session={session} /></DemoProvider>
+}
 
 export default function App() {
-  return <DemoProvider><BrowserRouter basename={import.meta.env.BASE_URL}>
+  return <BrowserRouter basename={import.meta.env.BASE_URL}>
     <Routes>
       <Route path="login" element={<Login />} />
       <Route path="pay/:kind/:token" element={<CustomerPayment />} />
       <Route path="pay/*" element={<CustomerPayment />} />
-      <Route element={<Layout />}>
+      <Route element={<AuthenticatedApp />}>
         <Route index element={<Navigate to="/dashboard" replace />} />
         <Route path="dashboard" element={<Dashboard />} />
         <Route path="projects" element={<Management isProject />} />
@@ -49,5 +70,5 @@ export default function App() {
     <Toaster position="top-right" toastOptions={{ duration: 3000, style: {
       background: 'var(--demo-panel)', color: 'var(--text-primary)', border: '1px solid var(--demo-line)',
     } }} />
-  </BrowserRouter></DemoProvider>
+  </BrowserRouter>
 }
