@@ -160,16 +160,14 @@ function ProjectDirectory({ readOnly = false, clientId }) {
 
 function MachineDetails({ machine: m, project, status, close, children }) {
   const gps = [m.latitude, m.longitude]
-  const modes = [['Free', 'Free (Button)'], ['Coin', 'Coin Acceptor'], ['UPI', 'UPI (QR Code)'],
-    ['Smart Card', 'Smart Card'], ['Digital Token', 'Digital Token']]
+  const modes = [['Free', 'Free (Button)'], ['Coin', 'Coin Acceptor'], ['UPI', 'UPI (QR Code)']]
   const rows = [
     ['Machine ID', m.deviceId], ['Client Name', project?.client], ['State', m.state ?? project?.state],
     ['District', m.district ?? project?.district], ['City', m.city ?? project?.city], ['Address', m.address || m.location],
     ['GPS Location', gps.every(v => v != null && v !== '') ? gps.join(', ') : null], ['Project Name', project?.name],
     ['Toilet Type', m.toiletType], ['PO Date', m.poDate], ['Installation Date', m.installed],
-    ['Uses Amount (Rs.)', effective(m, project, 'amount')], ['Status', status], ['Wall Clean', m.wallCleanMode],
-    ['Seats (After)', m.seats], ['Flush Time (Sec.)', m.flushTime], ['Floor Time (Sec.)', m.floorTime],
-    ['Wall Time (Sec.)', m.wallTime], ['Water Off After (Sec.)', effective(m, project, 'duration')],
+    ['Uses Amount (Rs.)', effective(m, project, 'amount')], ['Status', status],
+    ['Water Off After (Sec.)', effective(m, project, 'duration')],
     ['Payment Modes', modes.map(([name, key]) => <div key={key}>{name}: {m.paymentModes?.includes(key) ? 'Yes' : 'No'}</div>)],
     ['QR Code', m.qr?.token && <QRCodeCanvas value={paymentLink(false, m.qr.token)} size={128} includeMargin />],
   ]
@@ -194,7 +192,7 @@ function MachineList({ projectId, unassigned = false, readOnly = false, clientId
   const project = row => projectFor(data, row.projectId)
   const clientName = clientId ? clientDirectory(data).find(row => row.id === clientId)?.name : null
   const scope = data.devices.filter(row => row.status !== 'Archived' &&
-    (projectId ? row.projectId === projectId : Boolean(project(row)) !== unassigned) &&
+    (projectId ? row.projectId === projectId : unassigned ? !project(row) : true) &&
     (!clientName || project(row)?.client === clientName))
   const assignedAmount = currency('Assigned amount', row => effective(row, project(row), 'amount') ?? 0, data.settings.currency)
   const columns = [

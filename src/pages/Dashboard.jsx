@@ -5,7 +5,7 @@ import { Activity, ArrowRight, BarChart3, CircleCheck, CirclePlus, CircleX, Clip
   Folder, FolderPlus, Monitor, QrCode, ScanLine, Tag, UserRoundPlus, Users, Wallet, Wifi, WifiOff, Wrench } from 'lucide-react'
 import { Badge, Page, calendar, col, statusCol } from '../components/DemoUI.jsx'
 import { useDemo } from '../context/DemoContext.jsx'
-import { clientDirectory, deviceFor, dateKey, money, nameOf, paid, projectFor, revenue } from '../services/selectors.js'
+import { clientDirectory, deviceFor, dateKey, money, nameOf, openMaintenance, paid, projectFor, revenue } from '../services/selectors.js'
 import { overviewCharts, scopedDashboard, series, weekKey } from '../services/reports.js'
 
 const seriesColors = ['#3b82f6', '#8b5cf6', '#0d9488']
@@ -93,8 +93,9 @@ function OverviewMetrics({ data, records, now, isClient }) {
   const unassigned = machines.filter(device => !projectFor(data, device.projectId)).length
   const activeProjects = records.projects.filter(project => project.status === 'Active').length
   const online = machines.filter(device => device.connection === 'Online').length
-  const maintenance = records.stats.find(([name]) => name === 'Devices Under Maintenance')[1]
-  const openRecords = data.maintenance.filter(row => !['Closed', 'Resolved'].includes(row.status)).length
+  const machineIds = new Set(machines.map(device => device.id))
+  const maintenance = machines.filter(device => device.manualMaintenance || openMaintenance(data, device.id)).length
+  const openRecords = data.maintenance.filter(row => machineIds.has(row.deviceId) && !['Closed', 'Resolved'].includes(row.status)).length
   const allCards = [
     ['Total Clients', clientCount, 'Client directory', Users, 'blue', '/users'],
     ['Total Projects', records.projects.length, activeProjects + ' active', FolderPlus, 'amber', '/projects', 'View projects'],
@@ -304,13 +305,34 @@ export default function Dashboard({ session }) {
   session = useOutletContext()
   const { data, now } = useDemo()
   const isClient = session?.role === 'Client'
-  const records = scopedDashboard(data, now, {})
-  const projectRows = projectSummary(data, records.transactions, records.projects)
+  const allRecords = scopedDashboard(data, now, {})
+  const client = isClient ? clientDirectory(data).find(row => row.id === session.clientId) : null
+  const clientProjects = new Set(data.projects.filter(row => row.status !== 'Archived' && row.client === client?.name).map(row => row.id))
+  const clientDevices = new Set(data.devices.filter(row => row.status !== 'Archived' && clientProjects.has(row.projectId)).map(row => row.id))
+  const isClientRecord = row => row.deviceId ? clientDevices.has(row.deviceId) : clientProjects.has(row.projectId)
+  const records = isClient ? {
+    ...allRecords,
+    projects: allRecords.projects.filter(row => clientProjects.has(row.id)),
+    devices: allRecords.devices.filter(row => clientDevices.has(row.id)),
+    transactions: allRecords.transactions.filter(isClientRecord),
+    sessions: allRecords.sessions.filter(isClientRecord),
+    scans: allRecords.scans.filter(isClientRecord),
+    alerts: allRecords.alerts.filter(isClientRecord),
+  } : allRecords
+  const dashboardData = isClient ? {
+    ...data,
+    projects: data.projects.filter(row => clientProjects.has(row.id)),
+    devices: data.devices.filter(row => clientDevices.has(row.id)),
+    transactions: records.transactions,
+    sessions: data.sessions.filter(isClientRecord),
+    maintenance: data.maintenance.filter(row => clientDevices.has(row.deviceId)),
+  } : data
+  const projectRows = projectSummary(dashboardData, records.transactions, records.projects)
   return <Page className="demo-overview" title={<>Welcome to <span>Dashboard</span></>} description={'Hello ' + (isClient ? session.name : 'Admin') + ', here is your system overview.'}>
     <OverviewMetrics data={data} records={records} now={now} isClient={isClient} />
     {!isClient && <QuickActions />}
-    <OverviewCharts data={data} now={now} />
-    <DashboardDetails data={data} now={now} projects={projectRows} transactions={records.transactions} />
+    <OverviewCharts data={dashboardData} now={now} />
+    <DashboardDetails data={dashboardData} now={now} projects={projectRows} transactions={records.transactions} />
   </Page>
 }
 

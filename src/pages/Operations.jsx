@@ -107,6 +107,7 @@ export function OperationPanel({ mode, projectId, deviceId, directory = false })
     {detail && <Modal isOpen title={detail.id} onClose={() => setShown(null)}><Details columns={columns} row={detail} /></Modal>}
     {editing && <RecordForm title={work ? (editing.id ? 'Edit maintenance record' : 'Add maintenance record')
       : editing.id ? 'Edit User' : 'Add New User'}
+      modalClassName={people ? 'demo-project-create' : undefined}
       schema={schema} initial={people ? { ...editing, projectId: editing.projectIds?.[0] || '' } : editing}
       close={() => { setEditing(null); closeShortcut() }}
       save={values => work ? maintenance.save(values, editing.id)
