@@ -1,6 +1,6 @@
 ﻿import { useEffect, useRef, useState } from 'react'
 import { ArrowDown, ArrowUp, ChevronLeft, ChevronRight, Download, Eye, FileText, Search } from 'lucide-react'
-import { useSearchParams } from 'react-router-dom'
+import { useOutletContext, useSearchParams } from 'react-router-dom'
 import toast from 'react-hot-toast'
 import Modal from './Modal.jsx'
 import { exportToExcel, exportToPDF } from '../utils/exportUtils.js'
@@ -32,11 +32,12 @@ export function visibleTableColumns(columns, summary) {
   return summary ? summary.map(label => columns.find(column => column.label === label)).filter(Boolean) : columns.slice(0, 5)
 }
 export function ExportButtons({ title, columns, rows, options, excelFirst = false, pdfColumns = visibleTableColumns(columns) }) {
+  const clientLogo = useOutletContext()?.clientLogo
   const [busy, setBusy] = useState(false)
   const args = [title, columns.map(column => column.label), toRows(columns, rows), options]
   const pdf = <Btn className="demo-export-pdf" disabled={busy} onClick={() => {
       setBusy(true)
-      void notify(() => exportToPDF(title, pdfColumns.map(column => column.label), toRows(pdfColumns, rows), options)).catch(() => {}).finally(() => setBusy(false))
+      void notify(() => exportToPDF(title, pdfColumns.map(column => column.label), toRows(pdfColumns, rows), { ...options, clientLogo })).catch(() => {}).finally(() => setBusy(false))
     }}><FileText size={15} /> {busy ? 'Preparing…' : 'PDF'}</Btn>
   const excel = <Btn className="demo-export-excel" onClick={() => run(() => exportToExcel(...args))}><Download size={15} /> Excel</Btn>
   return <div className="demo-actions">{excelFirst ? <>{excel}{pdf}</> : <>{pdf}{excel}</>}</div>

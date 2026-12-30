@@ -99,7 +99,7 @@ export function EnterpriseReports() {
   const reportApplied = lockedClient ? { ...applied, client: clientKey(lockedClient.name) } : applied
   const { columns, rows } = getReport(data, now, reportApplied, kind)
   const title = tabs.find(([id]) => id === kind)[1]
-  const options = reportOptions(data, now, reportApplied)
+  const options = { ...reportOptions(data, now, reportApplied), clientLogo: lockedClient?.logo }
   const pdfColumns = visibleTableColumns(columns)
   const print = () => run(() => printDocument(title, pdfColumns.map(column => column.label), toRows(pdfColumns, rows), options))
   return <Page className="demo-reference-page" title="Enterprise Reports" description="Generate and export detailed analytics."
@@ -152,7 +152,7 @@ export function Analytics() {
   const usageSeries = modes.map(mode => ({
     name: mode.label + ' Usage', data: monthly(usageRows, () => 1, mode.key),
   }))
-  const options = reportOptions(data, now, analyticsApplied)
+  const options = { ...reportOptions(data, now, analyticsApplied), clientLogo: lockedClient?.logo }
   const headers = ['Month', ...revenueSeries.map(item => item.name), ...usageSeries.map(item => item.name)]
   const rows = revenueSeries[0].data.map((row, index) => [row.name,
     ...revenueSeries.map(item => item.data[index].value), ...usageSeries.map(item => item.data[index].value)])

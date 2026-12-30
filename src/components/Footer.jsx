@@ -66,18 +66,6 @@ const Footer = ({ company = 'Aarya Innovtech' }) => {
               fontWeight: '500'
             }}>
               <span>Shower Management</span>
-              <span style={{ color: 'var(--border-color)' }}>•</span>
-              <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem', color: 'var(--demo-status-good-text)', fontWeight: '600' }}>
-                <span style={{
-                  width: '6px',
-                  height: '6px',
-                  borderRadius: '50%',
-                  backgroundColor: '#10b981',
-                  boxShadow: '0 0 6px #10b981',
-                  display: 'inline-block'
-                }}></span>
-                Demo Mode
-              </span>
             </div>
           </div>
         </div>

@@ -603,6 +603,7 @@ body:has(.demo-dialog[open]) .demo-layout .page-content { overflow: hidden; }
 .login-card form > label { display: block; margin: .75rem 0 .4rem; font-weight: 700; }
 .login-input-wrap { height: 3.5rem; display: flex; align-items: center; gap: .75rem; border: 1px solid var(--demo-line); border-radius: .7rem; padding: 0 .85rem; color: var(--text-secondary); }
 .login-input-wrap:focus-within { border-color: var(--demo-blue); box-shadow: 0 0 0 3px #3b82f633; }
+.login-input-wrap input:focus-visible { outline: none !important; }
 .login-input-wrap > svg { width: 20px; flex: none; }
 .login-input-wrap input { min-width: 0; flex: 1; height: 100%; border: 0; outline: 0; background: transparent; color: var(--text-primary); font: inherit; }
 .login-reveal, .login-theme { display: grid; place-items: center; border: 0; background: transparent; color: var(--text-secondary); cursor: pointer; }

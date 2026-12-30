@@ -58,7 +58,7 @@ export function TransactionPanel({ projectId, deviceId, recent = false, director
   const record = records.find(row => row.id === selected)
   function downloadReceipt(row) {
     const values = full.map(column => [column.label, column.value(row)])
-    return exportToPDF('Demo receipt ' + row.id, ['Field', 'Value'], values, { project: nameOf(projectFor(data, row.projectId)) })
+    return exportToPDF('Demo receipt ' + row.id, ['Field', 'Value'], values, { project: nameOf(projectFor(data, row.projectId)), clientLogo: client?.logo })
   }
   const options = exportOptions(data, active, [['Revenue (' + data.settings.currency + ')', revenue(filtered)]])
   const summary = directory ? ['Transaction ID', 'Machine ID', 'Project', 'Amount', 'Date & Time', 'Payment status']
@@ -88,7 +88,7 @@ export function TransactionPanel({ projectId, deviceId, recent = false, director
   </>
   return directory ? <Page className="demo-reference-page demo-transactions-page" title="Transaction Logs"
     description="View and monitor all machine payments." actions={<div className="demo-actions">
-      <Btn onClick={() => run(() => printDocument('Transaction Logs', pdfColumns.map(column => column.label), toRows(pdfColumns, filtered), options))}>
+      <Btn onClick={() => run(() => printDocument('Transaction Logs', pdfColumns.map(column => column.label), toRows(pdfColumns, filtered), { ...options, clientLogo: client?.logo }))}>
         <Printer size={17} /> Print
       </Btn>{exports}
     </div>}>{content}</Page> : <div className="demo-stack">{content}</div>

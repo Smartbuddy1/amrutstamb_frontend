@@ -110,11 +110,11 @@ export default function Layout({ session }) {
           <details ref={profileRef} className={'demo-profile' + (clientNavigation ? ' demo-client-profile' : '')}><summary aria-label="Demo profile">
             <span className="demo-profile-name">{operatorName}</span>
             <span className="demo-profile-avatar">{clientNavigation && client?.logo
-              ? <img src={client.logo} alt="" /> : clientNavigation ? <UserRound size={23} aria-hidden="true" /> : <img src={companyLogo} alt="" />}</span>
+              ? <img src={client.logo} alt="" /> : <UserRound size={23} aria-hidden="true" />}</span>
           </summary>
             <div className="demo-client-profile-panel" style={{ width: 'min(20rem, calc(100vw - 1.5rem))', boxSizing: 'border-box', backgroundColor: '#1e293b', color: '#fff' }}>
               <section className="demo-client-profile-head">
-                <span>{clientNavigation && client?.logo ? <img src={client.logo} alt="" /> : <img src={companyLogo} alt="" />}</span>
+                <span>{clientNavigation && client?.logo ? <img src={client.logo} alt="" /> : <UserRound size={38} aria-hidden="true" />}</span>
                 <strong>{operatorName}</strong><b>{clientNavigation ? 'CLIENT' : 'SUPER ADMIN'}</b>
               </section>
               <section className="demo-client-profile-info" style={{ backgroundColor: '#1e293b', color: '#fff' }}><h3>ACCOUNT DETAILS</h3>
@@ -136,7 +136,7 @@ export default function Layout({ session }) {
           {entity && <><ChevronRight size={13} />{parts[2] ? <Link to={'/' + parts[0] + '/' + entity.id}>{entity.name}</Link> : <span aria-current="page">{entity.name}</span>}</>}
           {entity && parts[2] && <><ChevronRight size={13} /><span aria-current="page">{parts[2].replaceAll('-', ' ')}</span></>}
         </nav>}
-        <Outlet context={session} />
+        <Outlet context={clientNavigation ? { ...session, clientLogo: client?.logo } : session} />
         <Footer company={data.settings.company} />
       </div>
     </main>

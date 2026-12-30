@@ -1,12 +1,10 @@
 import { useState } from 'react'
-import { NavLink, useSearchParams } from 'react-router-dom'
-import { Pencil, Plus, Shield, Trash2, Users } from 'lucide-react'
+import { Pencil, Plus, Trash2, Users } from 'lucide-react'
 import { Btn, Confirm, Field, IconAction, Page, RecordTable, SearchBox, col, opts, searchRows, useAddShortcut } from '../components/DemoUI.jsx'
 import Modal from '../components/Modal.jsx'
 import { useDemo } from '../context/DemoContext.jsx'
 import { clients } from '../services/demo.js'
 import { clientDirectory } from '../services/selectors.js'
-import { OperationPanel } from './Operations.jsx'
 
 import { useIndiaLocations } from '../services/useIndiaLocations.js'
 
@@ -133,16 +131,8 @@ function Clients() {
   </div>
 }
 export default function UserManagement() {
-  const [params] = useSearchParams()
-  const staff = params.get('tab') === 'staff'
   return <Page className="demo-reference-page" title={<><Users size={30} aria-hidden="true" /> User Management</>}
-    description="Manage all system users, clients, and operations staff.">
-    <nav className="demo-reference-tabs" aria-label="User management sections">
-      <NavLink to="/users" aria-current={!staff ? 'page' : false} className={!staff ? 'is-current' : ''}><Users size={21} /> Clients</NavLink>
-      <NavLink to="/users?tab=staff" aria-current={staff ? 'page' : false} className={staff ? 'is-current' : ''}>
-        <Shield size={21} /> Operations Staff (Technicians)
-      </NavLink>
-    </nav>
-    {staff ? <OperationPanel mode="users" directory /> : <Clients />}
+    description="Manage client accounts and contact details.">
+    <Clients />
   </Page>
 }

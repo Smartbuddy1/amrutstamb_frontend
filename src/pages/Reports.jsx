@@ -5,6 +5,7 @@ import { useDemo } from '../context/DemoContext.jsx'
 import { deviceFor, matches, nameOf, paid, revenue } from '../services/selectors.js'
 import { group, sessionRows } from '../services/reports.js'
 import { printDocument } from '../utils/exportUtils.js'
+import { useOutletContext } from 'react-router-dom'
 import { activityColumns } from './Configuration.jsx'
 import { sessionColumns, SummaryCards } from './Dashboard.jsx'
 import { monitorColumns, monitoringRows } from './Monitoring.jsx'
@@ -64,7 +65,8 @@ export function ReportsPanel({ projectId, deviceId }) {
   const [preview, setPreview] = useState(null)
   const filters = { ...form, projectId: projectId || form.projectId, deviceId: deviceId || form.deviceId }
   const report = preview && dataset(data, now, preview)
-  const options = report && exportOptions(data, preview, report.totals)
+  const clientLogo = useOutletContext()?.clientLogo
+  const options = report && { ...exportOptions(data, preview, report.totals), clientLogo }
   const pdfColumns = report && visibleTableColumns(report.columns)
   return <div className="demo-stack">
     <div className="demo-section">

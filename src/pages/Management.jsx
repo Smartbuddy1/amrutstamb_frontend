@@ -1,4 +1,4 @@
-﻿import { useState } from 'react'
+import { useState } from 'react'
 import { Link, useParams, useOutletContext } from 'react-router-dom'
 import { Download, Pencil, QrCode, Tag, Trash2 } from 'lucide-react'
 import { useRef } from 'react'
@@ -117,6 +117,7 @@ function EntityEditor({ isProject, existing, projectId, close }) {
   const service = isProject ? projects : devices
   return <RecordForm title={existing ? 'Edit ' + label : 'Register Machine'} schema={schema} close={close} save={values => service.save(values, existing?.id)}
     success={existing ? 'Changes saved' : 'Sthambh created and payment QR generated'}
+    modalClassName={isProject ? 'demo-project-create' : undefined}
     initial={existing || { status: 'Active', projectId: p?.id || '' }} />
 }
 function ProjectDirectory({ readOnly = false, clientId }) {
@@ -214,6 +215,10 @@ function MachineList({ projectId, unassigned = false, readOnly = false, clientId
       onView={unassigned ? undefined : row => setViewId(row.id)}
       actions={row => <>
         {!unassigned && <IconAction icon={QrCode} label={'Payment QR for ' + row.name} onClick={() => setQrId(row.id)} />}
+        {!unassigned && !readOnly && <>
+          <IconAction icon={Pencil} label={'Edit machine ' + row.deviceId} onClick={() => setEditor(row)} />
+          <IconAction icon={Trash2} danger label={'Delete machine ' + row.deviceId} onClick={() => setArchive(row)} />
+        </>}
         {unassigned && <IconAction icon={Tag} label={'Assign ? ' + row.name} onClick={() => setAssignment(row)} />}
       </>}
       empty={unassigned ? 'No unassigned machines match your search.' : 'No machines match your search.'} />
@@ -234,9 +239,9 @@ function MachineList({ projectId, unassigned = false, readOnly = false, clientId
       }}><Download size={16} /> Download QR</Btn></div>
     </Modal>}
     {assignment && <AssignPcb machine={assignment} close={() => setAssignment(null)} />}
-    {archive && <Confirm title="Archive this machine?" close={() => setArchive(null)}
-      action={() => devices.update(archive.id, { status: 'Archived' })} success="Machine archived">
-      {archive.name} will be removed from the machine list. Its history will be preserved.
+    {archive && <Confirm title="Delete this machine?" close={() => setArchive(null)}
+      action={() => devices.update(archive.id, { status: 'Archived' })} success="Machine deleted">
+      {archive.deviceId} will be removed from the machine list. Its transaction and activity history will be preserved.
     </Confirm>}
   </>
   function runMachineStatus(row) {
