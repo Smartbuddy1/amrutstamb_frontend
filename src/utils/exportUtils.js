@@ -73,19 +73,28 @@ export async function pdfDocument(title, columns, rows, options = {}) {
     options.filters && safe(options.filters),
     ...(options.totals || []).map(([label, value]) => safe(label) + ': ' + display(value)),
   ].filter(Boolean)
-  const lines = ['Generated on: ' + timestamp.toLocaleString('en-US'), ...details]
+  const dateTime = new Intl.DateTimeFormat('en-GB', {
+    day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit', hour12: true,
+  })
+  const toMinute = date => dateTime.format(date).replace(',', '').toUpperCase()
+  const transactionPdf = transactionLog || title.startsWith('Demo receipt ') || title.includes('Transaction Report')
+  const lines = ['Generated on: ' + (transactionPdf ? toMinute(timestamp) : timestamp.toLocaleString('en-US')), ...details]
     .flatMap(line => doc.splitTextToSize(line, headingWidth))
   const clientY = 20 + heading.length * 7
   const detailsY = clientY + clientLines.length * 5
   const dividerY = detailsY + lines.length * 4 + 3
   const headers = { 'Transaction ID': 'Trans ID', Project: 'Project Name', Amount: 'Amount (Rs)', 'Payment status': 'Status' }
   const widths = { 'Transaction ID': 46, 'Machine ID': 23.5, Project: 31, Amount: 25.5, 'Date & Time': 36.5 }
-  const dateTime = new Intl.DateTimeFormat('en-GB', {
-    day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit', hour12: true,
-  })
   function cell(value, index) {
+    if (transactionPdf && value instanceof Date) return toMinute(value)
+    if (columns[index] === 'Date & Time' || columns[index] === 'Transaction date and time') {
+      if (typeof value === 'string' && /^\d{4}-\d{2}-\d{2}T/.test(value)) {
+        const date = new Date(value)
+        if (Number.isFinite(+date)) return toMinute(date)
+      }
+      return safe(value).replace(/(\d{1,2}:\d{2}):\d{2}(?:\.\d+)?/, '$1')
+    }
     if (!transactionLog) return display(value)
-    if (value instanceof Date) return dateTime.format(value).replace(',', '').toUpperCase()
     if (columns[index] === 'Payment status') return value === 'Successful' ? 'success' : safe(value).toLowerCase()
     return display(value)
   }

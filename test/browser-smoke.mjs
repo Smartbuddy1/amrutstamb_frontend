@@ -133,7 +133,7 @@ try {
     ['/reports', 'Enterprise Reports'], ['/analytics', 'Graphical Analytics'], ['/monitoring', 'Live Device Monitoring'],
     ['/qr/projects', 'Project QR codes'], ['/configuration/payment', 'Payment configuration'],
     ['/configuration/duration', 'Shower duration'], ['/alerts', 'Alerts and Notifications'],
-    ['/maintenance', 'Maintenance Management'], ['/activity', 'Activity Logs'], ['/settings', 'Settings'],
+    ['/activity', 'Activity Logs'], ['/settings', 'Settings'],
   ]) {
     await navigate(route, heading)
     await until(() => evaluate('document.querySelector("main h1")?.textContent.includes(' + JSON.stringify(heading) + ')'), heading)
@@ -334,8 +334,6 @@ try {
   await click('Footfall (Usage) Report')
   await until(() => evaluate('document.querySelector(".demo-table thead")?.textContent.includes("Completed sessions")'), 'usage report columns')
   await has('BROWSER-1')
-  await click('Maintenance Status')
-  await has('No records match')
   await navigate('/analytics', 'Graphical Analytics')
   await has('Please select a Client')
   await field('Client Name', 'browser test client')
@@ -356,13 +354,6 @@ try {
   await click('Try again')
   await has('₹25.00')
 
-  await navigate('/maintenance', 'Add maintenance record')
-  await click('Add maintenance record')
-  await field('Amrut Sthambh', 'STH-0009')
-  await field('Issue description', 'Test inspection')
-  await click('Save')
-  await has('Test inspection')
-  await navigate('/pay/sthambh/' + tokens[1], 'under maintenance')
   await navigate('/qr/sthambhs', 'QR preview')
   await click('QR preview')
   await click('Disable QR')

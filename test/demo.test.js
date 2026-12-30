@@ -1,7 +1,7 @@
 ﻿import assert from 'node:assert/strict'
 import { beforeEach, test } from 'node:test'
 import { unzipSync, strFromU8 } from 'fflate'
-import { clients, configuration, devices, maintenance, payments, projects, qr, read, settings, storageKey } from '../src/services/demo.js'
+import { clients, configuration, devices, payments, projects, qr, read, settings, storageKey } from '../src/services/demo.js'
 import { financialYearBounds, overviewCharts, scopedDashboard } from '../src/services/reports.js'
 import { availability, clientDirectory, deviceFor, effective, projectFor, sessionState } from '../src/services/selectors.js'
 import { workbook } from '../src/utils/workbook.js'
@@ -12,6 +12,20 @@ Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: {
   setItem: (key, value) => storage.set(key, value),
 } })
 beforeEach(() => settings.reset())
+test('legacy machine holds become inactive once and keep their history', async () => {
+  const snapshot = structuredClone(read())
+  const [manual, open, closed] = snapshot.devices
+  manual.manualMaintenance = true
+  snapshot.maintenance = [{ deviceId: open.id, status: 'Open' }, { deviceId: closed.id, status: 'Closed' }]
+  storage.set(storageKey, JSON.stringify(snapshot))
+  assert.equal(deviceFor(read(), manual.id).status, 'Inactive')
+  assert.equal(deviceFor(read(), open.id).status, 'Inactive')
+  assert.equal(deviceFor(read(), closed.id).status, 'Active')
+  await assert.rejects(devices.update(open.id, { status: 'Maintenance' }), /Unsupported machine status/)
+  await devices.update(open.id, { status: 'Active' })
+  assert.equal(deviceFor(read(), open.id).status, 'Active')
+  assert.deepEqual(read().archivedMaintenance, snapshot.maintenance)
+})
 const createProject = (name) => projects.save({
   name, client: 'Demo client', location: 'Test site', address: 'Demo Road', city: 'Nashik', district: 'Nashik',
   state: 'Maharashtra', contact: 'Site office', phone: '0000000000', installed: '2025-03-10',
@@ -84,7 +98,7 @@ test('uses the saved shower duration for each paid shower', async () => {
   const session = read().sessions[0]
   assert.equal(session.endsAt - session.startsAt, 30000)
 })
-test('handles failed and cancelled payments, activation failure, disabled QR and maintenance', async () => {
+test('handles failed and cancelled payments, activation failure, disabled QR and inactive machines', async () => {
   const project = await createProject('Outcomes')
   const device = await createDevice(project, 'FAIL')
   for (const outcome of ['Failed', 'Cancelled', 'Activation Failed']) {
@@ -97,12 +111,11 @@ test('handles failed and cancelled payments, activation failure, disabled QR and
   await qr.update(false, device.id, 'toggle')
   await assert.rejects(attempt(device, 'DISABLED'), /link is unavailable/)
   await qr.update(false, device.id, 'toggle')
-  await maintenance.save({ deviceId: device.id, issue: 'Inspection', type: 'Preventive', status: 'Open' })
-  const record = read().maintenance[0]
-  assert.equal(availability(read(), device), 'Maintenance')
-  await assert.rejects(attempt(device, 'MAINTENANCE'), /Sthambh is currently unavailable/)
-  await maintenance.save({ ...record, status: 'Resolved' }, record.id)
-  assert.equal(availability(read(), device), 'Available')
+  await devices.update(device.id, { status: 'Inactive' })
+  assert.equal(availability(read(), deviceFor(read(), device.id)), 'Inactive')
+  await assert.rejects(attempt(device, 'INACTIVE'), /Sthambh is currently unavailable/)
+  await devices.update(device.id, { status: 'Active' })
+  assert.equal(availability(read(), deviceFor(read(), device.id)), 'Available')
 })
 test('exports native XLSX date and currency amounts and handles formula-like strings as text', () => {
   const bytes = workbook(['Date', 'Amount', 'Label'], [[new Date('2025-01-01T00:00:00Z'), 0, '=1+1 & <demo>']], [['Data', 'Demonstration data']])
@@ -131,13 +144,16 @@ test('dashboard chart data covers seven calendar days and counts each machine on
   assert.equal(dailyRevenue.at(-1).date, '2025-06-16')
   assert.deepEqual(dailyRevenue.map(row => row.value), [5, 0, 0, 0, 0, 0, 10])
   assert.deepEqual(Object.fromEntries(machineStatus.map(row => [row.name, row.value])),
-    { Online: 3, Offline: 1, Maintenance: 1, Inactive: 3 })
+    { Ready: 6, Inactive: 2 })
+  assert.equal(machineStatus.reduce((sum, row) => sum + row.value, 0),
+    data.devices.filter(device => device.status !== 'Archived').length)
 })
 
 test('client updates preserve project links and unassigned machines can be assigned once', async () => {
   const directory = clientDirectory(read())
   const client = directory[0]
-  await clients.save({ ...client, name: 'Renamed demo client' }, client.id)
+  await clients.save({ ...client, name: 'Renamed demo client', address: 'Municipal Office',
+    district: client.city, logo: '/logo_new.png', type: 'Government' }, client.id)
   assert.equal(projectFor(read(), 'PRJ-0001').client, 'Renamed demo client')
   assert.equal(clientDirectory(read()).find(item => item.id === client.id).name, 'Renamed demo client')
   const machine = read().devices.find(row => !row.projectId)

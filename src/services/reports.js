@@ -36,7 +36,6 @@ export function scopedDashboard(data, now, filters) {
     ['Completed Shower Sessions', sessions.filter(row => row.state === 'Completed').length],
     ['Currently Running Showers', devices.filter(row => data.sessions.some(session => session.deviceId === row.id &&
       ['Running', 'Activated'].includes(sessionState(session, now)))).length],
-    ['Devices Under Maintenance', devices.filter(row => availability(data, row, now) === 'Maintenance').length],
     ['Total Project QR Codes', projects.length], ['Total Sthambh QR Codes', devices.length],
     ['Total QR Scans', scans.length], ['Total Payment Attempts', transactions.length],
   ]
@@ -73,11 +72,9 @@ export function overviewCharts(data, now) {
     if (row.paymentMode === 'Coin Acceptor') day.coin += row.amount || 0
     else day.upi += row.amount || 0
   }
-  const statusCounts = { Active: 0, Inactive: 0, Maintenance: 0 }
-  for (const device of data.devices.filter(item => item.status !== 'Archived')) {
-    const state = availability(data, device, now)
-    const status = state === 'Maintenance' ? 'Maintenance' : state === 'Inactive' ? 'Inactive' : 'Active'
-    statusCounts[status]++
+  const statusCounts = { Ready: 0, Inactive: 0 }
+  for (const device of data.devices) {
+    if (device.status !== 'Archived') statusCounts[device.status === 'Active' ? 'Ready' : 'Inactive']++
   }
   return {
     dailyRevenue: [...days].map(([date, amounts]) => ({ date, value: amounts.upi + amounts.coin })),

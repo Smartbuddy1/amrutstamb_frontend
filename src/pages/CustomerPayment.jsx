@@ -11,7 +11,6 @@ import { availability, effective, money, projectFor, remaining, sessionState } f
 const outcomes = [['Successful', 'Successful payment'], ['Failed', 'Failed payment'], ['Cancelled', 'Cancelled payment'], ['Activation Failed', 'Payment succeeds, shower activation fails']]
 const messages = {
   Offline: 'This device is offline. Choose an available Sthambh or try again later.',
-  Maintenance: 'This device is under maintenance.',
   Busy: 'A demo shower session is already in progress.',
   'Floor Cleaning': 'Floor cleaning is in progress. Please try again when cleaning finishes.',
   Inactive: 'This installation is inactive.',

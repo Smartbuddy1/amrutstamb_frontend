@@ -60,13 +60,12 @@ export default function App() {
         <Route path="reports" element={<EnterpriseReports />} />
         <Route path="analytics" element={<Analytics />} />
         <Route path="alerts" element={<Operations mode="alerts" />} />
-        <Route path="maintenance" element={<Operations mode="maintenance" />} />
         <Route path="users" element={<UserManagement />} />
         <Route path="activity" element={<Operations mode="activity" />} />
         <Route path="settings" element={<Settings />} />
         <Route path="*" element={<Navigate to="/dashboard" replace />} />
       </Route>
-    </Routes>
+    </Routes> 
     <Toaster position="top-right" toastOptions={{ duration: 3000, style: {
       background: 'var(--demo-panel)', color: 'var(--text-primary)', border: '1px solid var(--demo-line)',
     } }} />

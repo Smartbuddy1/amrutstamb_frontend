@@ -11,6 +11,23 @@ let database
 export function useDatabase(adapter) { database = adapter }
 const subscribers = new Set()
 const publish = () => subscribers.forEach(listener => listener())
+
+// Preserve old holds as inactive machines until an administrator reactivates them.
+export function normalizeMachineState(data) {
+  const held = new Set((data.maintenance || [])
+    .filter(row => !['Closed', 'Resolved'].includes(row.status)).map(row => row.deviceId))
+  for (const device of data.devices) {
+    if (device.status !== 'Archived' && (device.manualMaintenance || device.status === 'Maintenance' || held.has(device.id))) {
+      device.status = 'Inactive'
+    }
+    delete device.manualMaintenance
+  }
+  if (data.maintenance) {
+    data.archivedMaintenance = data.maintenance
+    delete data.maintenance
+  }
+  return data
+}
 export function read() {
   if (database) return database.read()
   if (memoryOnly) return snapshot
@@ -18,7 +35,7 @@ export function read() {
     const raw = localStorage.getItem(storageKey)
     if (raw !== lastRaw) {
       const parsed = raw ? JSON.parse(raw) : fallback
-      snapshot = parsed.version === 1 ? parsed : fallback
+      snapshot = parsed.version === 1 ? normalizeMachineState(parsed) : fallback
       lastRaw = raw
     }
   } catch { /* Use the in-memory snapshot if browser storage is unavailable. */ }
@@ -92,8 +109,14 @@ function saveProject({ clientId, ...values }, existingId) {
     return record
   })
 }
+function validateMachineState(values) {
+  if ('manualMaintenance' in values || ('status' in values && !['Active', 'Inactive', 'Archived'].includes(values.status))) {
+    fail('Unsupported machine status.')
+  }
+}
 function saveDevice(values, existingId, registration = false) {
   return mutate(data => {
+    validateMachineState(values)
     if (registration) {
       const project = projectFor(data, values.projectId)
       const client = clientDirectory(data).find(row => row.id === values.clientId && row.status === 'Active')
@@ -102,7 +125,7 @@ function saveDevice(values, existingId, registration = false) {
       }
       const machineId = values.deviceId.trim()
       values = { ...values, deviceId: machineId, name: machineId, serial: machineId,
-        manualMaintenance: values.status === 'Maintenance', status: values.status === 'Inactive' ? 'Inactive' : 'Active' }
+        status: values.status === 'Inactive' ? 'Inactive' : 'Active' }
     }
     for (const key of ['name', 'deviceId', 'serial']) requireText(values[key])
     if (!registration && !deviceFor(data, existingId)?.toiletType) {
@@ -117,7 +140,7 @@ function saveDevice(values, existingId, registration = false) {
     const existing = deviceFor(data, existingId)
     const deviceId = existing?.id || sthambhNumbers(data.devices.length + 1)
     const record = existing || { id: deviceId, createdAt: stamp(), heartbeat: stamp(), connection: 'Online',
-      paymentEnabled: true, manualMaintenance: false, qr: newQr(deviceId) }
+      paymentEnabled: true, qr: newQr(deviceId) }
     if (existing && existing.projectId !== values.projectId) fail('The project is fixed after installation.')
     for (const field of ['amount', 'duration']) recordConfig(data, record, field, values[field], false)
     Object.assign(record, values)
@@ -138,6 +161,7 @@ function recordConfig(data, record, field, value, isProject) {
 }
 function updateEntity(isProject, entityId, changes) {
   return mutate(data => {
+    if (!isProject) validateMachineState(changes)
     const record = isProject ? projectFor(data, entityId) : deviceFor(data, entityId)
     if (!record) fail('Record unavailable.')
     const values = (item) => Object.fromEntries(Object.keys(changes).map(key => [key, item[key]]))
@@ -285,22 +309,6 @@ export const transactions = { forRecord: (data, id) => data.transactions.filter(
   item.deviceId === id || item.projectId === id || item.qrOwnerId === id) }
 export const notifications = { mark: (id) => mutate(data => {
   for (const alert of data.alerts) if (!id || alert.id === id) alert.read = true
-}) }
-export const maintenance = { save: (values, existingId) => mutate(data => {
-  requireText(values.issue)
-  requireText(values.type)
-  const device = deviceFor(data, values.deviceId)
-  if (!device) fail('Select a Sthambh.')
-  const existing = data.maintenance.find(item => item.id === existingId)
-  const record = existing || { id: id('MNT'), createdAt: stamp() }
-  const previous = record.status
-  Object.assign(record, values, { projectId: device.projectId })
-  record.resolvedAt = ['Resolved', 'Closed'].includes(record.status) ? record.resolvedAt || stamp() : ''
-  if (!existing) {
-    data.maintenance.unshift(record)
-    if (!['Resolved', 'Closed'].includes(record.status)) alert(data, 'Maintenance Required', record, 'Warning')
-  }
-  log(data, 'Maintenance Updates', { projectId: record.projectId, deviceId: record.deviceId, previous, updated: record.status, description: record.issue })
 }) }
 export const users = { save: (values, existingId) => mutate(data => {
   for (const field of ['name', 'phone']) requireText(values[field])

@@ -1,5 +1,4 @@
 ﻿export const roles = ['Super Admin', 'Project Admin', 'Operator']
-export const maintenanceStatuses = ['Open', 'Assigned', 'In Progress', 'Resolved', 'Closed']
 export const paymentStatuses = ['Successful', 'Failed', 'Pending', 'Cancelled', 'Refunded']
 export const id = (prefix) => prefix + '-' + Array.from(globalThis.crypto.getRandomValues(new Uint8Array(8)), byte => byte.toString(16).padStart(2, '0')).join('')
 export const projectNumbers = (number) => 'PRJ-' + String(number).padStart(4, '0')
@@ -29,7 +28,7 @@ export function seed(now = Date.now()) {
     const id = sthambhNumbers(index + 1)
     return { id, name, projectId: projects[projectIndex].id, deviceId: 'DEVICE-' + (101 + index), serial: 'AS-10' + index,
       location: name + ', ' + projects[projectIndex].location, installed: '2025-03-15', amount, duration, status: 'Active',
-      connection, paymentEnabled: true, manualMaintenance: false, heartbeat: stamp(0, index === 2 ? 180 : index),
+      connection, paymentEnabled: true, heartbeat: stamp(0, index === 2 ? 180 : index),
       qr: newQr(id, 'demo-' + id.toLowerCase()), createdAt: stamp(145) }
   })
   const sessions = []
@@ -59,16 +58,14 @@ export function seed(now = Date.now()) {
   const alerts = [
     ['Device Offline', 'Critical'], ['Device Online', 'Info'], ['Payment Successful', 'Info'],
     ['Payment Failed', 'Warning'], ['Shower Activation Failed', 'Critical'], ['Shower Duration Exceeded', 'Warning'],
-    ['Device Communication Failure', 'Critical'], ['Maintenance Required', 'Warning'], ['Refund Pending', 'Warning'],
+    ['Device Communication Failure', 'Critical'], ['Refund Pending', 'Warning'],
   ].map(([type, severity], index) => ({ id: 'ALT-' + (index + 1), type, severity, message: type + ' at ' + devices[index % 6].name,
     projectId: devices[index % 6].projectId, deviceId: devices[index % 6].id, createdAt: stamp(0, index * 25), read: index > 3 }))
   const users = roles.map((role, index) => ({ id: 'USR-00' + (index + 1), name: ['Demo Administrator', 'Project Coordinator', 'Site Operator'][index],
     email: ['admin', 'coordinator', 'operator'][index] + '@example.test', phone: '0000000000', role,
     projectIds: index ? [projects[index - 1].id] : projects.map(project => project.id), status: 'Active', createdAt: stamp(120) }))
-  const maintenance = [{ id: 'MNT-001', projectId: projects[1].id, deviceId: devices[4].id, issue: 'Inspect low flow sensor',
-    type: 'Preventive', technician: 'Demo Technician', status: 'Assigned', createdAt: stamp(1), resolvedAt: '', notes: '' }]
   const activity = ['Project Creation', 'Project Updates', 'Sthambh Creation', 'Sthambh Updates', 'QR Generation', 'QR Regeneration',
-    'Payment Amount Changes', 'Shower Duration Changes', 'Device Status Changes', 'Maintenance Updates', 'User Management Actions'].map((type, index) => ({
+    'Payment Amount Changes', 'Shower Duration Changes', 'Device Status Changes', 'User Management Actions'].map((type, index) => ({
     id: 'LOG-' + index, type, projectId: projects[0].id, deviceId: index > 1 ? devices[0].id : '',
     previous: index === 6 ? 8 : index === 7 ? 20 : index === 8 ? 'Offline' : '',
     updated: index === 6 ? 10 : index === 7 ? 30 : index === 8 ? 'Online' : 'Recorded',
@@ -79,9 +76,9 @@ export function seed(now = Date.now()) {
     const id = sthambhNumbers(devices.length + 1)
     devices.push({ id, name, projectId: '', deviceId: 'DEMO-SPARE-' + (index + 1), serial: 'AS-SPARE-' + (index + 1),
       location: 'Nashik', installed: '2025-03-15', amount: null, duration: null, status: 'Inactive',
-      connection: 'Online', paymentEnabled: true, manualMaintenance: false, heartbeat: stamp(0), qr: newQr(id, 'demo-' + id.toLowerCase()), createdAt: stamp(0) })
+      connection: 'Online', paymentEnabled: true, heartbeat: stamp(0), qr: newQr(id, 'demo-' + id.toLowerCase()), createdAt: stamp(0) })
   }
-  return { version: 1, projects, devices, scans, transactions, sessions, alerts, maintenance, users, clients: [], activity,
+  return { version: 1, projects, devices, scans, transactions, sessions, alerts, users, clients: [], activity,
     settings: { company: 'Aarya Innovtech', currency: 'INR', dateFormat: 'en-IN', amount: 10, duration: 60,
       notifications: true, actorId: users[0].id } }
 }

@@ -15,7 +15,7 @@ const navigation = [
 const routeTitles = {
   '/qr/projects': 'Project QR Codes', '/qr/sthambhs': 'Machine QR Codes', '/monitoring': 'Device Monitoring',
   '/configuration/payment': 'Payment Configuration', '/configuration/duration': 'Shower Duration Configuration',
-  '/alerts': 'Alerts and Notifications', '/maintenance': 'Maintenance Management', '/activity': 'Activity Logs', '/settings': 'Settings',
+  '/alerts': 'Alerts and Notifications', '/activity': 'Activity Logs', '/settings': 'Settings',
 }
 export default function Layout({ session }) {
   const { data } = useDemo()

@@ -8,11 +8,11 @@ import { Badge, Btn, Confirm, Details, ExportButtons, IconAction, Page, RecordFo
 import { useDemo } from '../context/DemoContext.jsx'
 import { projectNumbers, sthambhNumbers } from '../mock/seed.js'
 import { projects, devices, transactions } from '../services/demo.js'
-import { availability, clientDirectory, effective, openMaintenance, paid, projectFor, revenue } from '../services/selectors.js'
+import { availability, clientDirectory, effective, paid, projectFor, revenue } from '../services/selectors.js'
 import { scopedDashboard, sessionRows } from '../services/reports.js'
 import { ConfigurationPanel } from './Configuration.jsx'
 import { DashboardCharts, sessionColumns, SummaryCards } from './Dashboard.jsx'
-import { field, select, MaintenancePanel, ActivityPanel } from './Operations.jsx'
+import { field, select, ActivityPanel } from './Operations.jsx'
 import { QRPanel, paymentLink } from './QrManagement.jsx'
 import { ReportsPanel } from './Reports.jsx'
 import { TransactionPanel, transactionRows } from './Transactions.jsx'
@@ -56,8 +56,8 @@ export function deviceColumns(data, now) {
     col('Sthambh QR', row => paymentLink(false, row.qr.token), (link, row) => <Badge value={row.qr.enabled ? 'Enabled' : 'Disabled'} />),
     statusCol('Device status', 'connection'), statusCol('Shower status', row => data.sessions.some(item =>
       item.deviceId === row.id && item.status === 'Scheduled' && item.startsAt <= now && item.endsAt > now) ? 'Running' : 'Off'),
-    calendar('heartbeat', 'Last communication'), statusCol('Maintenance status', row => row.manualMaintenance || openMaintenance(data, row.id) ? 'Maintenance' : 'Clear'),
-    statusCol('Operational status', 'status'), statusCol('Availability', row => availability(data, row, now)),
+    calendar('heartbeat', 'Last communication'),
+    statusCol('Operational status', row => row.status === 'Active' ? 'Ready' : row.status), statusCol('Availability', row => availability(data, row, now)),
     statusCol('Payment status', row => row.paymentEnabled ? 'Enabled' : 'Disabled'),
     col('State', 'state'), col('District', 'district'), col('City', 'city'),
     col('Address', 'address'), col('GPS Latitude', 'latitude'), col('GPS Longitude', 'longitude'),
@@ -111,7 +111,7 @@ function EntityEditor({ isProject, existing, projectId, close }) {
     field('location', 'Installation location', req), field('installed', 'Installation date', { ...req, type: 'date' }),
     paymentField('Payment amount (' + data.settings.currency + ')', { hint: 'Leave blank to inherit the project default.' }),
     durationField('Water Off After (s)', { hint: 'Leave blank to inherit the project default.' }),
-    select('status', 'Operational status', opts(states.slice(0, 2)), req), field('description', 'Description', { textarea: true }),
+    select('status', 'Operational status', [['Active', 'Ready'], ['Inactive', 'Inactive']], req), field('description', 'Description', { textarea: true }),
   ]
   const label = isProject ? 'project' : 'machine'
   const service = isProject ? projects : devices
@@ -198,8 +198,7 @@ function MachineList({ projectId, unassigned = false, readOnly = false, clientId
   const assignedAmount = currency('Assigned amount', row => effective(row, project(row), 'amount') ?? 0, data.settings.currency)
   const columns = [
     col('Sr no', row => scope.indexOf(row) + 1), col('Machine ID', 'deviceId'),
-    statusCol('Status', row => row.manualMaintenance || openMaintenance(data, row.id)
-      ? 'Maintenance' : row.status === 'Active' ? 'Ready' : row.status),
+    statusCol('Status', row => row.status === 'Active' ? 'Ready' : row.status),
     assignedAmount, col('Assigned client', row => project(row)?.client), col('Project name', row => project(row)?.name),
   ]
   const searchable = [columns[1], ...(!unassigned ? [columns[4], columns[5], col('Machine name', 'name')] : [])]
@@ -253,8 +252,8 @@ function MachineList({ projectId, unassigned = false, readOnly = false, clientId
       description={unassigned ? 'Machines waiting to be linked to a project and client.' : 'Manage and configure your registered IoT machines.'}
       actions={actions}>{content}</Page>
 }
-const projectTabs = ['Overview', 'Amrut Sthambhs', 'Project QR', 'Transactions', 'Payment Settings', 'Shower Settings', 'Reports', 'Maintenance', 'Activity Logs']
-const deviceTabs = ['Overview', 'Sthambh QR', 'Transactions', 'Payment Settings', 'Shower Settings', 'Shower Usage', 'Reports', 'Maintenance', 'Activity Logs']
+const projectTabs = ['Overview', 'Amrut Sthambhs', 'Project QR', 'Transactions', 'Payment Settings', 'Shower Settings', 'Reports', 'Activity Logs']
+const deviceTabs = ['Overview', 'Sthambh QR', 'Transactions', 'Payment Settings', 'Shower Settings', 'Shower Usage', 'Reports', 'Activity Logs']
 const slug = (value) => value.toLowerCase().replaceAll(' ', '-')
 export function EntityDetails({ isProject }) {
   const { id, tab } = useParams()
@@ -307,7 +306,6 @@ export function EntityDetails({ isProject }) {
       <ExportButtons title={record.name + ' shower sessions'} columns={sessionColumns(data)} rows={sessions} options={exportOptions(data, scope)} /></div>
       <RecordTable columns={sessionColumns(data)} rows={sessions} /></section>}
     {selected === 'Reports' && <ReportsPanel {...scope} />}
-    {selected === 'Maintenance' && <MaintenancePanel {...scope} />}
     {selected === 'Activity Logs' && <ActivityPanel {...scope} />}
     {edit && <EntityEditor isProject={isProject} existing={record} close={() => setEdit(false)} />}
   </Page>

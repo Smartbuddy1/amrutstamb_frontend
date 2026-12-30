@@ -51,7 +51,7 @@ export default function RegisterMachine({ projectId, close }) {
     <form onSubmit={submit}>
       <Section title="Basic Information">
         <Field name="deviceId" label="Machine ID" required />
-        <Field name="status" label="Status" options={[['Active', 'Ready'], ['Inactive', 'Inactive'], ['Maintenance', 'Maintenance']]} required />
+        <Field name="status" label="Status" options={[['Active', 'Ready'], ['Inactive', 'Inactive']]} required />
         <Field name="clientId" label="Client Name" required value={clientId} onChange={event => setClient(event.target.value)}
           options={[[ '', '-- Select Client --'], ...opts(clients)]} />
         <Field key={clientId} name="projectId" label="Project Name" required defaultValue={projects.some(row => row.id === projectId) ? projectId : ''}

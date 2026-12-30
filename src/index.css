@@ -1496,7 +1496,6 @@ button {
   }
 }
 
-.badge-glow.maintenance,
 .badge-glow.pending {
   background-color: rgba(245, 158, 11, 0.1);
   color: #d97706;

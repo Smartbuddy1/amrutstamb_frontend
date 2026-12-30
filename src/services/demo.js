@@ -39,7 +39,6 @@ export const devices = service('devices', ['save', 'register', 'update', 'change
 export const configuration = service('configuration', ['save'])
 export const qr = service('qr', ['update', 'scan'])
 export const payments = service('payments', ['begin', 'reconcile'])
-export const maintenance = service('maintenance', ['save'])
 export const notifications = service('notifications', ['mark'])
 export const settings = service('settings', ['save', 'reset'])
 export const users = service('users', ['save'])

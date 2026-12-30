@@ -386,10 +386,6 @@ const IODashboard = ({ machineId, status, machineDetails }) => {
                     <Activity color="var(--primary-color)" />
                     <h2 className="dash-title">I/O Test Dashboard</h2>
                 </div>
-                <div className="dash-badge">
-                    <AlertTriangle size={16} />
-                    <span>Maintenance Mode Active</span>
-                </div>
             </div>
             
             <div className="dash-body">

@@ -9,7 +9,6 @@ import { useOutletContext } from 'react-router-dom'
 import { activityColumns } from './Configuration.jsx'
 import { sessionColumns, SummaryCards } from './Dashboard.jsx'
 import { monitorColumns, monitoringRows } from './Monitoring.jsx'
-import { maintenanceColumns } from './Operations.jsx'
 import { transactionColumns, transactionRows } from './Transactions.jsx'
 
 const periods = { Daily: 'Today', Weekly: 'This Week', Monthly: 'This Month', Yearly: 'This Year', Custom: 'Custom Date Range' }
@@ -17,7 +16,7 @@ const reportNames = [
   'Daily Transaction Report', 'Weekly Transaction Report', 'Monthly Transaction Report', 'Yearly Transaction Report',
   'Custom Date Range Report', 'Project-wise Report', 'Sthambh-wise Report', 'Revenue Report', 'Shower Usage Report',
   'Project QR Report', 'Individual QR Report', 'Successful Payment Report', 'Failed Payment Report', 'Refund Report',
-  'Device Activity Report', 'Device Downtime Report', 'Maintenance Report', 'Configuration History Report',
+  'Device Activity Report', 'Device Downtime Report', 'Configuration History Report',
 ]
 function dataset(data, now, filters) {
   const report = filters.report
@@ -34,7 +33,6 @@ function dataset(data, now, filters) {
     }))
     return { rows, columns: [...monitorColumns(data), ...(downtime ? [col('Minutes since last heartbeat', 'minutesOffline')] : [])] }
   }
-  if (report === 'Maintenance Report') return { rows: data.maintenance.filter(matched), columns: maintenanceColumns(data) }
   if (report === 'Configuration History Report') return { rows: data.activity.filter(row => row.field && matched(row)), columns: activityColumns(data) }
   if (['Project QR Report', 'Individual QR Report'].includes(report)) {
     const qrType = report === 'Project QR Report' ? 'Project QR' : 'Sthambh QR'

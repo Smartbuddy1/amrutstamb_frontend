@@ -19,7 +19,6 @@ export const nameOf = (item) => item?.name || '—'
 export const effective = (device, project, key) => device?.[key] ?? project?.[key]
 export const paid = (rows) => rows.filter(row => row.status === 'Successful')
 export const revenue = (rows) => Math.round(paid(rows).reduce((sum, row) => sum + row.amount, 0) * 100) / 100
-export const openMaintenance = (data, id) => data.maintenance.some(row => row.deviceId === id && !['Resolved', 'Closed'].includes(row.status))
 export const dateKey = (value) => {
   const date = new Date(value)
   if (Number.isNaN(+date)) return ''
@@ -44,7 +43,6 @@ export const activeSession = (data, id, now) => data.sessions.find(session => se
 export function availability(data, device, now = Date.now()) {
   if (!device) return 'Unavailable'
   if (device.status !== 'Active' || projectFor(data, device.projectId)?.status !== 'Active') return 'Inactive'
-  if (device.manualMaintenance || openMaintenance(data, device.id)) return 'Maintenance'
   if (device.connection !== 'Online') return 'Offline'
   if (activeSession(data, device.id, now)) return 'Busy'
   if (!device.paymentEnabled) return 'Payment Disabled'

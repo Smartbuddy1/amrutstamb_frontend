@@ -16,7 +16,7 @@ export function monitoringRows(data, now) {
     return { ...row, state, shower, sessionId: session?.id, remaining: session ? remaining(session, now) : 0,
       currentAmount: effective(row, project, 'amount'), currentDuration: effective(row, project, 'duration'),
       lastPayment: data.transactions.find(item => item.deviceId === row.id)?.createdAt,
-      health: state === 'Maintenance' ? 'Maintenance' : row.connection === 'Offline' ? 'Offline' : 'Healthy' }
+      health: row.connection === 'Offline' ? 'Offline' : 'Healthy' }
   })
 }
 export function monitorColumns(data, full = true) {
@@ -46,7 +46,7 @@ export default function Monitoring() {
       <ScopeFilters filters={filters} change={change} dates={false} />
       <Filter label="Connection" value={filters.connection} onChange={value => change('connection', value)} options={[['', 'All connections'], ...opts(['Online', 'Offline'])]} />
       <Filter label="Availability" value={filters.status} onChange={value => change('status', value)}
-        options={[['', 'All statuses'], ...opts(['Available', 'Busy', 'Floor Cleaning', 'Offline', 'Maintenance', 'Inactive', 'Payment Disabled'])]} />
+        options={[['', 'All statuses'], ...opts(['Available', 'Busy', 'Floor Cleaning', 'Offline', 'Inactive', 'Payment Disabled'])]} />
     </div>
     <div className="demo-actions"><Btn primary={view === 'Table'} aria-pressed={view === 'Table'} onClick={() => setView('Table')}><List size={15} /> Table</Btn>
       <Btn primary={view === 'Grid'} aria-pressed={view === 'Grid'} onClick={() => setView('Grid')}><Grid2X2 size={15} /> Grid</Btn></div>

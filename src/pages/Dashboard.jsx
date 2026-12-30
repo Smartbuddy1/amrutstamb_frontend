@@ -2,10 +2,10 @@
 import { Bar, BarChart, CartesianGrid, Cell, Line, LineChart, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis, Legend } from 'recharts'
 import { Link, useOutletContext } from 'react-router-dom'
 import { Activity, ArrowRight, BarChart3, CircleCheck, CirclePlus, CircleX, ClipboardList, Clock3, Droplets,
-  Folder, FolderPlus, Monitor, QrCode, ScanLine, Tag, UserRoundPlus, Users, Wallet, Wifi, WifiOff, Wrench } from 'lucide-react'
+  Folder, FolderPlus, Monitor, QrCode, ScanLine, Tag, UserRoundPlus, Users, Wallet, Wifi, WifiOff } from 'lucide-react'
 import { Badge, Page, calendar, col, statusCol } from '../components/DemoUI.jsx'
 import { useDemo } from '../context/DemoContext.jsx'
-import { clientDirectory, deviceFor, dateKey, money, nameOf, openMaintenance, paid, projectFor, revenue } from '../services/selectors.js'
+import { clientDirectory, deviceFor, dateKey, money, nameOf, paid, projectFor, revenue } from '../services/selectors.js'
 import { overviewCharts, scopedDashboard, series, weekKey } from '../services/reports.js'
 
 const seriesColors = ['#3b82f6', '#8b5cf6', '#0d9488']
@@ -44,6 +44,7 @@ export function PaymentModeChart({ title, series, currency }) {
         <XAxis dataKey="name" tick={{ fontSize: 14, fill: 'var(--text-secondary)' }} tickLine={false} />
         <YAxis tick={{ fontSize: 14, fill: 'var(--text-secondary)' }} tickLine={false} allowDecimals={title.includes('Revenue')} />
         <Tooltip contentStyle={tooltipStyle} itemStyle={tooltipTextStyle} labelStyle={tooltipTextStyle}
+          cursor={{ fill: 'var(--table-hover)' }}
           formatter={(value, name) => [title.includes('Revenue') ? new Intl.NumberFormat('en-IN', {
             style: 'currency', currency: currency || 'INR', maximumFractionDigits: 2,
           }).format(value) : value, name]} />
@@ -66,7 +67,6 @@ const metricStyles = [
   [Clock3, 'amber', ['Pending Transactions', 'Currently Running Showers']],
   [CircleCheck, 'green', ['Successful Transactions', 'Completed Shower Sessions']],
   [CircleX, 'red', ['Failed Transactions']],
-  [Wrench, 'amber', ['Devices Under Maintenance']],
   [QrCode, 'violet', ['Total Project QR Codes', 'Total Sthambh QR Codes']],
   [ScanLine, 'blue', ['Total QR Scans']],
 ]
@@ -93,9 +93,6 @@ function OverviewMetrics({ data, records, now, isClient }) {
   const unassigned = machines.filter(device => !projectFor(data, device.projectId)).length
   const activeProjects = records.projects.filter(project => project.status === 'Active').length
   const online = machines.filter(device => device.connection === 'Online').length
-  const machineIds = new Set(machines.map(device => device.id))
-  const maintenance = machines.filter(device => device.manualMaintenance || openMaintenance(data, device.id)).length
-  const openRecords = data.maintenance.filter(row => machineIds.has(row.deviceId) && !['Closed', 'Resolved'].includes(row.status)).length
   const allCards = [
     ['Total Clients', clientCount, 'Client directory', Users, 'blue', '/users'],
     ['Total Projects', records.projects.length, activeProjects + ' active', FolderPlus, 'amber', '/projects', 'View projects'],
@@ -106,7 +103,6 @@ function OverviewMetrics({ data, records, now, isClient }) {
     ['Successful (Today)', success, todayPayments.length ? Math.round(success / todayPayments.length * 100) + '% success' : 'No payments today',
       CircleCheck, 'green', '/transactions'],
     ['Failed (Today)', failed, failed ? 'Needs review' : 'No failures', CircleX, 'red', '/transactions'],
-    ['Maintenance', maintenance, openRecords + (openRecords === 1 ? ' open record' : ' open records'), Wrench, 'red', '/maintenance'],
   ]
   const cards = isClient ? allCards.filter(([label]) => !['Total Clients', 'Unassigned Machines'].includes(label)) : allCards
   return <div className="demo-stat-grid demo-stat-grid-headline">{cards.map(([label, value, hint, Icon, tone, to, action]) => {
@@ -172,7 +168,7 @@ function QuickActions() {
   </section>
 }
 
-const statusColors = { Active: '#10b981', Maintenance: '#f59e0b', Inactive: '#ef4444' }
+const statusColors = { Ready: '#10b981', Inactive: '#ef4444' }
 const axisTick = { fill: 'var(--text-secondary)', fontSize: 12 }
 function OverviewCharts({ data, now }) {
   const { dailyRevenue, machineStatus } = overviewCharts(data, now)
@@ -289,7 +285,7 @@ function DashboardDetails({ data, now, projects, transactions }) {
           <YAxis type="category" dataKey="name" width={130} tick={{ fontSize: 12, fill: 'var(--text-secondary)' }}
             tickLine={false} axisLine={false} interval={0} reversed />
           <Tooltip contentStyle={tooltipStyle} itemStyle={tooltipTextStyle} labelStyle={tooltipTextStyle}
-            formatter={value => [money(value, code), 'Revenue']} />
+            cursor={{ fill: 'var(--table-hover)' }} formatter={value => [money(value, code), 'Revenue']} />
           <Bar dataKey="revenue" fill={'url(#' + revenueGradient + ')'} radius={[0, 10, 10, 0]} barSize={30} isAnimationActive={false} />
         </BarChart>
       </ResponsiveContainer></div> : <p className="demo-empty">No projects to display.</p>}
@@ -325,7 +321,6 @@ export default function Dashboard({ session }) {
     devices: data.devices.filter(row => clientDevices.has(row.id)),
     transactions: records.transactions,
     sessions: data.sessions.filter(isClientRecord),
-    maintenance: data.maintenance.filter(row => clientDevices.has(row.deviceId)),
   } : data
   const projectRows = projectSummary(dashboardData, records.transactions, records.projects)
   return <Page className="demo-overview" title={<>Welcome to <span>Dashboard</span></>} description={'Hello ' + (isClient ? session.name : 'Admin') + ', here is your system overview.'}>
