@@ -184,8 +184,7 @@ function MachineList({ projectId, unassigned = false, readOnly = false, clientId
   const assignedAmount = currency('Assigned amount', row => effective(row, project(row), 'amount') ?? 0, data.settings.currency)
   const columns = [
     col('Sr no', row => scope.indexOf(row) + 1), col('Machine ID', 'deviceId'),
-    col('Status', row => row.status === 'Active' ? 'Ready' : row.status,
-      (value, row) => <><Badge value={value} /><div><small>{row.connection}</small></div></>),
+    statusCol('Status', row => row.status === 'Active' ? 'Ready' : row.status),
     assignedAmount, col('Assigned client', row => project(row)?.client), col('Project name', row => project(row)?.name),
   ]
   const searchable = [columns[1], ...(!unassigned ? [columns[4], columns[5], col('Machine name', 'name')] : [])]
