@@ -9,7 +9,7 @@ import { clientDirectory, deviceFor, matches, nameOf, projectFor, revenue, sessi
 import { exportToPDF, printDocument } from '../utils/exportUtils.js'
 
 const dateAndTime = new Intl.DateTimeFormat('en-GB', {
-  day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit', hour12: true,
+  timeZone: 'Asia/Kolkata', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit', hour12: true,
 })
 const visiblePaymentStatuses = ['Successful', 'Failed']
 
@@ -58,13 +58,13 @@ export function TransactionPanel({ projectId, deviceId, recent = false, director
   const record = records.find(row => row.id === selected)
   function downloadReceipt(row) {
     const values = full.map(column => [column.label, column.value(row)])
-    return exportToPDF('Demo receipt ' + row.id, ['Field', 'Value'], values, { project: nameOf(projectFor(data, row.projectId)), clientLogo: client?.logo })
+    return exportToPDF('Demo receipt ' + row.id, ['Field', 'Value'], values, { project: nameOf(projectFor(data, row.projectId)), clientLogo: client?.logo, expectClientLogo: !!client })
   }
   const options = exportOptions(data, active, [['Revenue (' + data.settings.currency + ')', revenue(filtered)]])
   const summary = directory ? ['Transaction ID', 'Machine ID', 'Project', 'Amount', 'Date & Time', 'Payment status']
     : ['Transaction ID', 'Amrut Sthambh', 'Amount', 'Payment status', 'Date & Time']
   const pdfColumns = visibleTableColumns(tableColumns, summary)
-  const exports = !recent && <ExportButtons title="Transactions" columns={columns} pdfColumns={pdfColumns} rows={filtered} options={options} excelFirst={directory} />
+  const exports = !recent && <ExportButtons title="Transactions" columns={pdfColumns} pdfColumns={pdfColumns} rows={filtered} options={options} excelFirst={directory} />
   const content = <>
     {!directory && <div className="demo-section-heading"><h3>{recent ? 'Recent transactions' : 'Transaction records'}</h3>{exports}</div>}
     {directory ? <SearchBox label="Search transactions" placeholder="Search by Machine ID, Client, or Project…"
@@ -88,7 +88,7 @@ export function TransactionPanel({ projectId, deviceId, recent = false, director
   </>
   return directory ? <Page className="demo-reference-page demo-transactions-page" title="Transaction Logs"
     description="View and monitor all machine payments." actions={<div className="demo-actions">
-      <Btn onClick={() => run(() => printDocument('Transaction Logs', pdfColumns.map(column => column.label), toRows(pdfColumns, filtered), { ...options, clientLogo: client?.logo }))}>
+      <Btn onClick={() => run(() => printDocument('Transaction Logs', pdfColumns.map(column => column.label), toRows(pdfColumns, filtered), { ...options, clientLogo: client?.logo, expectClientLogo: !!client }))}>
         <Printer size={17} /> Print
       </Btn>{exports}
     </div>}>{content}</Page> : <div className="demo-stack">{content}</div>

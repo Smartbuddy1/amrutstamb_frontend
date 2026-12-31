@@ -1,5 +1,5 @@
 ﻿import { seed, id, newQr, projectNumbers, sthambhNumbers } from '../mock/seed.js'
-import { availability, canLinkPcb, clientDirectory, clientKey, deviceFor, effective, projectFor, sessionState } from './selectors.js'
+import { availability, connectionState, canLinkPcb, clientDirectory, clientKey, deviceFor, effective, projectFor, sessionState } from './selectors.js'
 
 export const storageKey = 'amrut-sthambh-demo-v1'
 export const stamp = () => new Date().toISOString()
@@ -117,14 +117,18 @@ function validateMachineState(values) {
 function saveDevice(values, existingId, registration = false) {
   return mutate(data => {
     validateMachineState(values)
+    const previous = deviceFor(data, existingId)
+    if (existingId && (!previous || previous.status === 'Archived')) fail('Machine no longer available.')
     if (registration) {
       const project = projectFor(data, values.projectId)
       const client = clientDirectory(data).find(row => row.id === values.clientId && row.status === 'Active')
-      if (!client || !project || project.status === 'Archived' || clientKey(project.client) !== clientKey(client.name)) {
+      const unassignedEdit = previous && !previous.projectId && !values.projectId
+      if (!unassignedEdit && (!client || !project || project.status === 'Archived' || clientKey(project.client) !== clientKey(client.name))) {
         fail('Select a project belonging to the selected client.')
       }
       const machineId = values.deviceId.trim()
-      values = { ...values, deviceId: machineId, name: machineId, serial: machineId,
+      values = { ...values, deviceId: machineId, name: previous && previous.name !== previous.deviceId ? previous.name : machineId,
+        serial: previous && previous.serial !== previous.deviceId ? previous.serial : machineId,
         status: values.status === 'Inactive' ? 'Inactive' : 'Active' }
     }
     for (const key of ['name', 'deviceId', 'serial']) requireText(values[key])
@@ -139,7 +143,7 @@ function saveDevice(values, existingId, registration = false) {
     for (const field of ['amount', 'duration']) if (values[field] !== null) validateValue(field, values[field])
     const existing = deviceFor(data, existingId)
     const deviceId = existing?.id || sthambhNumbers(data.devices.length + 1)
-    const record = existing || { id: deviceId, createdAt: stamp(), heartbeat: stamp(), connection: 'Online',
+    const record = existing || { id: deviceId, createdAt: stamp(), heartbeat: null, connection: 'Offline',
       paymentEnabled: true, qr: newQr(deviceId) }
     if (existing && existing.projectId !== values.projectId) fail('The project is fixed after installation.')
     for (const field of ['amount', 'duration']) recordConfig(data, record, field, values[field], false)
@@ -174,7 +178,13 @@ function updateEntity(isProject, entityId, changes) {
   })
 }
 export const projects = { save: saveProject, update: (id, changes) => updateEntity(true, id, changes) }
-export const devices = { save: saveDevice, register: values => saveDevice(values, undefined, true), update: (id, changes) => updateEntity(false, id, changes),
+export const devices = { save: saveDevice, register: (values, existingId) => saveDevice(values, existingId, true),
+  heartbeat: id => mutate(data => {
+    const device = deviceFor(data, id)
+    if (!device || device.status === 'Archived') fail('Unknown machine.')
+    device.heartbeat = stamp()
+    device.connection = 'Online'
+  }), update: (id, changes) => updateEntity(false, id, changes),
   changePcb: (sourceId, currentId, { targetId, newId }) => mutate(data => {
     const source = deviceFor(data, sourceId)
     if (!source || source.status === 'Archived' || source.deviceId !== currentId || projectFor(data, source.projectId)) {
@@ -208,7 +218,7 @@ export const devices = { save: saveDevice, register: values => saveDevice(values
   }),
   simulate: (deviceId) => mutate(data => {
     const device = deviceFor(data, deviceId)
-    const previous = device.connection
+    const previous = connectionState(device)
     device.connection = previous === 'Online' ? 'Offline' : 'Online'
     if (device.connection === 'Online') device.heartbeat = stamp()
     log(data, 'Device Status Changes', { projectId: device.projectId, deviceId, previous, updated: device.connection })
@@ -269,7 +279,7 @@ export const payments = {
     const scan = data.scans.find(item => item.id === visitId)
     if (scan && !scan.deviceId) scan.deviceId = deviceId
     const transaction = { id: attemptId, projectId: project.id, deviceId, qrOwnerId: owner.id,
-      qrToken: token, qrType: isProject ? 'Project QR' : 'Sthambh QR', amount: effective(device, project, 'amount'),
+      qrToken: token, paymentMode: 'UPI (QR Code)', qrType: isProject ? 'Project QR' : 'Sthambh QR', amount: effective(device, project, 'amount'),
       duration: effective(device, project, 'duration'), status: 'Pending', refund: 'None', outcome,
       createdAt: stamp(), readyAt: Date.now() + 1000 }
     data.transactions.unshift(transaction)
@@ -333,6 +343,11 @@ export const clients = {
   save: (values, existingId) => mutate(data => {
     const directory = clientDirectory(data)
     requireText(values.name)
+    const email = (values.contactEmail ?? values.email ?? '').trim()
+    values = { ...values, phone: String(values.phone ?? '').trim(), email, contactEmail: email }
+    const others = directory.filter(client => client.id !== existingId)
+    if (others.some(client => String(client.phone).trim() === values.phone)) fail('This mobile number is already in use.')
+    if (email && others.some(client => clientKey(client.contactEmail || client.email) === clientKey(email))) fail('This email is already in use.')
     requireText(values.phone)
     if (!/^\d{10}$/.test(values.phone)) fail('Phone number must contain exactly 10 digits.')
     if (!existingId) requireText(values.passwordCredential?.hash)
@@ -341,6 +356,8 @@ export const clients = {
     if (values.contactMobile && !/^\d{10}$/.test(values.contactMobile)) fail('Contact mobile must contain exactly 10 digits.')
     if (directory.some(client => client.id !== existingId && clientKey(client.name) === clientKey(values.name))) fail('This client name is already in use.')
     const existing = directory.find(client => client.id === existingId)
+    if (existingId && !existing) fail('Client no longer available.')
+    if (!values.passwordCredential) delete values.passwordCredential
     const record = existing || { id: id('CLIENT'), status: 'Active' }
     if (existing) {
       const previous = clientKey(existing.name)

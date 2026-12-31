@@ -36,7 +36,7 @@ export function PaymentModeChart({ title, series, currency }) {
   const data = series[0].data.map((point, index) => ({
     name: point.name, ...Object.fromEntries(series.map(item => [item.name, item.data[index].value])),
   }))
-  const colors = ['#3b82f6', '#10b981', '#f59e0b']
+  const colors = ['#3b82f6', '#10b981', '#f59e0b', '#64748b']
   return <section className="demo-section demo-chart" aria-labelledby={label}><h3 id={label}>{title}</h3>
     <div className="demo-graph" aria-hidden="true"><ResponsiveContainer width="100%" height="100%" minWidth={0}>
       <BarChart data={data} margin={{ top: 12, right: 12, left: -10, bottom: 6 }} barGap={6}>
@@ -49,7 +49,7 @@ export function PaymentModeChart({ title, series, currency }) {
             style: 'currency', currency: currency || 'INR', maximumFractionDigits: 2,
           }).format(value) : value, name]} />
         <Legend wrapperStyle={{ paddingTop: 14 }} />
-        {series.map((item, index) => <Bar key={item.name} dataKey={item.name} fill={colors[index]} radius={[5, 5, 0, 0]} />)}
+        {series.map((item, index) => <Bar key={item.name} dataKey={item.name} fill={item.name.startsWith('Unknown') ? '#64748b' : colors[index]} radius={[5, 5, 0, 0]} />)}
       </BarChart>
     </ResponsiveContainer></div>
   </section>
@@ -142,7 +142,7 @@ export function DashboardCharts({ data, records }) {
     ['Shower usage analysis', series(sessions.filter(row => row.state === 'Completed'), day), true],
     ['Payment success and failure', series(transactions, row => row.status)],
     ['Project QR usage', series(transactions.filter(row => row.qrType === 'Project QR'), byProject)],
-    ['Peak usage hours', series(paidRows, row => String(new Date(row.createdAt).getHours()).padStart(2, '0') + ':00')],
+    ['Peak usage hours', series(paidRows, row => String(new Date(+new Date(row.createdAt) + 330 * 60000).getUTCHours()).padStart(2, '0') + ':00')],
     ['Daily paid usage', series(paidRows, day), true],
     ['Weekly paid usage', series(paidRows, row => weekKey(row.createdAt))],
     ['Monthly paid usage', series(paidRows, row => day(row).slice(0, 7))],
@@ -182,7 +182,7 @@ function OverviewCharts({ data, now }) {
   return <div className="demo-chart-grid demo-overview-charts">
     <section className="demo-section demo-overview-chart" aria-labelledby="dashboard-daily-revenue">
       <h2 id="dashboard-daily-revenue">7-Day Daily Revenue ({currencySymbol})</h2>
-      <p>Combined UPI and Coin collections across all machines for the last 7 days.</p>
+      <p>Successful collections across all machines for the last 7 days.</p>
       <div className="demo-overview-graph" aria-hidden="true">
         <ResponsiveContainer width="100%" height="100%">
           <BarChart data={days} margin={{ top: 15, right: 6, left: 4, bottom: 6 }}>
@@ -201,7 +201,7 @@ function OverviewCharts({ data, now }) {
     </section>
     <section className="demo-section demo-overview-chart" aria-labelledby="dashboard-machine-status">
       <h2 id="dashboard-machine-status">Machine Status Distribution</h2>
-      <p>Current operational status of all registered machines.</p>
+      <p>Ready means enabled. Online requires a heartbeat within 5 minutes.</p>
       {total > 0 ? <>
         <div className="demo-overview-graph demo-status-graph">
           <ResponsiveContainer width="100%" height="100%">
@@ -246,21 +246,20 @@ function DashboardFeed({ rows, label }) {
 function DashboardDetails({ data, now, projects, transactions }) {
   const revenueGradient = useId().replace(/:/g, '')
   const { currency: code, dateFormat } = data.settings
-  const day = new Intl.DateTimeFormat(dateFormat, { dateStyle: 'medium' })
-  const time = new Intl.DateTimeFormat(dateFormat, { hour: 'numeric', minute: '2-digit' })
+  const day = new Intl.DateTimeFormat(dateFormat, { timeZone: 'Asia/Kolkata', dateStyle: 'medium' })
+  const time = new Intl.DateTimeFormat(dateFormat, { timeZone: 'Asia/Kolkata', hour: 'numeric', minute: '2-digit' })
   const topProjects = [...projects].sort((a, b) => a.revenue - b.revenue).slice(0, 5)
   const recentRows = transactions.filter(row => row.status === 'Successful')
     .sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt))
-  const sevenDaysAgo = new Date(now)
-  sevenDaysAgo.setDate(sevenDaysAgo.getDate() - 6)
+  const sevenDaysAgo = new Date(now - 6 * 86400000)
   const freeTransactions = recentRows.filter(row => row.paymentMode === 'Free (Button)' &&
     row.status === 'Successful' && dateKey(row.createdAt) >= dateKey(sevenDaysAgo)).length
   const recentActivity = recentRows.slice(0, 8).map(row => {
     const device = deviceFor(data, row.deviceId)
     const positive = row.status === 'Successful'
     const refunded = row.status === 'Refunded'
-    const paymentMode = row.paymentMode || 'UPI (QR Code)'
-    const paymentLabel = paymentMode === 'Coin Acceptor' ? 'Coin' : paymentMode === 'Free (Button)' ? 'Free use' : 'UPI'
+    const paymentMode = row.paymentMode
+    const paymentLabel = paymentMode === 'Coin Acceptor' ? 'Coin' : paymentMode === 'Free (Button)' ? 'Free use' : paymentMode === 'UPI (QR Code)' ? 'UPI' : 'Unknown mode'
     return {
       id: row.id, title: device?.name || 'Machine payment',
       detail: nameOf(projectFor(data, row.projectId)) + ' · ' + paymentLabel,

@@ -1,3 +1,4 @@
+import { selectAccount } from './services/demo.js'
 ﻿import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
 import { Toaster } from 'react-hot-toast'
 import Layout from './components/Layout.jsx'
@@ -25,6 +26,7 @@ function AuthenticatedApp() {
     let active = true
     fetch('/api/auth/session').then(response => response.json()).then(result => {
       if (active) {
+        selectAccount(result.clientId || result.role)
         setSession(result)
         setStatus(result.authenticated ? 'ready' : 'signed-out')
       }
@@ -33,7 +35,10 @@ function AuthenticatedApp() {
   }, [location.pathname])
   if (status === 'checking') return <main className="login-loading">Checking sign-in…</main>
   if (status !== 'ready') return <Navigate to="/login" replace state={{ reason: status }} />
-  return <DemoProvider><Layout session={session} /></DemoProvider>
+  if (session.role === 'Client' && !/^\/(dashboard|(?:projects|machines)(?:\/[^/]+){0,2}|transactions|reports|analytics)\/?$/.test(location.pathname)) {
+    return <Navigate to="/dashboard" replace />
+  }
+  return <DemoProvider key={session.clientId || session.role} session={session}><Layout session={session} /></DemoProvider>
 }
 
 export default function App() {

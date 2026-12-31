@@ -62,7 +62,7 @@ function reportOptions(data, now, filters) {
   const client = clientDirectory(data).find(item => clientKey(item.name) === filters.client)
   const machine = deviceFor(data, filters.machine)
   const [from, to] = filters.mode === 'year' ? financialYearBounds(now, Number(filters.year)) : [filters.from, filters.to]
-  return { filters: [client?.name, machine?.deviceId, (from || to) && ((from || 'Any date') + ' to ' + (to || 'Any date'))].filter(Boolean).join(' · ') }
+  return { clientLogo: client?.logo, expectClientLogo: !!filters.client, filters: [client?.name, machine?.deviceId, (from || to) && ((from || 'Any date') + ' to ' + (to || 'Any date'))].filter(Boolean).join(' · ') }
 }
 function groupedDaily(rows, summarize) {
   return group(rows, row => dateKey(row.createdAt) + '/' + row.deviceId).map(({ label, items }) => ({
@@ -96,7 +96,7 @@ export function EnterpriseReports() {
   const reportApplied = lockedClient ? { ...applied, client: clientKey(lockedClient.name) } : applied
   const { columns, rows } = getReport(data, now, reportApplied, kind)
   const title = tabs.find(([id]) => id === kind)[1]
-  const options = { ...reportOptions(data, now, reportApplied), clientLogo: lockedClient?.logo }
+  const options = { ...reportOptions(data, now, reportApplied) }
   const pdfColumns = visibleTableColumns(columns)
   const print = () => run(() => printDocument(title, pdfColumns.map(column => column.label), toRows(pdfColumns, rows), options))
   return <Page className="demo-reference-page" title="Enterprise Reports" description="Generate and export detailed analytics."
@@ -123,7 +123,7 @@ export function Analytics() {
   const transactions = analyticsApplied.client
     ? data.transactions.filter(row => matchesScope(data, now, analyticsApplied, row)) : []
   const range = analyticsApplied.mode === 'range'
-  const monthKey = value => range ? dateKey(value).slice(0, 7) : new Date(value).getMonth()
+  const monthKey = value => range ? dateKey(value).slice(0, 7) : Number(dateKey(value).slice(5, 7)) - 1
   const months = range
     ? [...new Set(transactions.map(row => monthKey(row.createdAt)))].sort().map(key => ({
       key, name: new Date(key + '-01T00:00:00').toLocaleDateString('en-GB', { month: 'short', year: 'numeric' }),
@@ -135,24 +135,27 @@ export function Analytics() {
     { key: 'UPI (QR Code)', label: 'UPI' },
     { key: 'Free (Button)', label: 'Free' },
   ]
+  const knownModes = new Set(modes.map(mode => mode.key))
   const monthly = (rows, metric, mode) => {
     const values = new Map()
     for (const row of rows) {
       const month = monthKey(row.createdAt)
-      const paymentMode = row.paymentMode || 'UPI (QR Code)'
-      if (paymentMode !== mode) continue
+      const paymentMode = row.paymentMode
+      if ((knownModes.has(paymentMode) ? paymentMode : null) !== mode) continue
       values.set(month, (values.get(month) || 0) + metric(row))
     }
     return months.map(({ key, name }) => ({ name, value: values.get(key) || 0 }))
   }
-  const revenueSeries = modes.slice(0, 2).map(mode => ({
+  const unknown = paid(transactions).some(row => !knownModes.has(row.paymentMode))
+  if (unknown) modes.push({ key: null, label: 'Unknown' })
+  const revenueSeries = modes.filter(mode => mode.key !== 'Free (Button)').map(mode => ({
     name: mode.label + ' Amount (₹)', data: monthly(transactions, row => row.status === 'Successful' ? row.amount : 0, mode.key),
   }))
   const usageRows = paid(transactions)
   const usageSeries = modes.map(mode => ({
     name: mode.label + ' Usage', data: monthly(usageRows, () => 1, mode.key),
   }))
-  const options = { ...reportOptions(data, now, analyticsApplied), clientLogo: lockedClient?.logo }
+  const options = { ...reportOptions(data, now, analyticsApplied) }
   const headers = ['Month', ...revenueSeries.map(item => item.name), ...usageSeries.map(item => item.name)]
   const rows = !transactions.length ? [] : revenueSeries[0].data.map((row, index) => [row.name,
     ...revenueSeries.map(item => item.data[index].value), ...usageSeries.map(item => item.data[index].value)])

@@ -8,6 +8,7 @@ export default defineConfig(({ mode }) => {
     plugins: [react()],
     server: { port: 5175, host: '0.0.0.0', strictPort: true,
       proxy: { '/api': { target: 'http://127.0.0.1:4100', changeOrigin: true } } },
+    worker: { format: 'es' },
     build: {
       rollupOptions: {
         output: {

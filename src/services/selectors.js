@@ -22,10 +22,9 @@ export const revenue = (rows) => Math.round(paid(rows).reduce((sum, row) => sum 
 export const dateKey = (value) => {
   const date = new Date(value)
   if (Number.isNaN(+date)) return ''
-  const offset = date.getTimezoneOffset()
-  return new Date(+date - offset * 60000).toISOString().slice(0, 10)
+  return new Date(+date + 330 * 60000).toISOString().slice(0, 10)
 }
-export const dateText = (value, locale = 'en-IN') => value ? new Date(value).toLocaleString(locale, { dateStyle: 'medium', timeStyle: 'short' }) : '—'
+export const dateText = (value, locale = 'en-IN') => value ? new Date(value).toLocaleString(locale, { timeZone: 'Asia/Kolkata', dateStyle: 'medium', timeStyle: 'short' }) : '—'
 export const durationText = (value) => value == null ? '—' : value + ' s'
 export const money = (value, currency = 'INR') => new Intl.NumberFormat('en-IN', { style: 'currency', currency, maximumFractionDigits: 2 }).format(value || 0)
 export const remaining = (session, now = Date.now()) => Math.max(0, Math.ceil((session.endsAt - Math.max(now, session.startsAt)) / 1000))
@@ -40,24 +39,29 @@ export function sessionState(session, now = Date.now()) {
 export const activeSession = (data, id, now) => data.sessions.find(session => session.deviceId === id &&
   ['Waiting for Activation', 'Activated', 'Running'].includes(sessionState(session, now)))
 
+export function connectionState(device, now = Date.now()) {
+  const age = now - Date.parse(device.heartbeat)
+  return device.connection === 'Online' && age >= 0 && age < 300000 ? 'Online' : 'Offline'
+}
+
 export function availability(data, device, now = Date.now()) {
   if (!device) return 'Unavailable'
   if (device.status !== 'Active' || projectFor(data, device.projectId)?.status !== 'Active') return 'Inactive'
-  if (device.connection !== 'Online') return 'Offline'
+  if (connectionState(device, now) !== 'Online') return 'Offline'
   if (activeSession(data, device.id, now)) return 'Busy'
   if (!device.paymentEnabled) return 'Payment Disabled'
   return 'Available'
 }
 export function dateBounds(period, from, to, now = new Date()) {
-  const date = new Date(now)
-  const today = dateKey(date)
+  const today = dateKey(now)
+  const date = new Date(today)
   switch (period) {
     case 'Today': return [today, today]
     case 'Yesterday':
-      date.setDate(date.getDate() - 1)
+      date.setUTCDate(date.getUTCDate() - 1)
       return [dateKey(date), dateKey(date)]
     case 'This Week':
-      date.setDate(date.getDate() - (date.getDay() + 6) % 7)
+      date.setUTCDate(date.getUTCDate() - (date.getUTCDay() + 6) % 7)
       return [dateKey(date), today]
     case 'This Month': return [today.slice(0, 7) + '-01', today]
     case 'This Year': return [today.slice(0, 4) + '-01-01', today]

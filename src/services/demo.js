@@ -1,7 +1,18 @@
 import * as domain from './domain.js'
 
 export { storageKey, stamp, transactions, needsReconciliation } from './domain.js'
-export const localApi = import.meta.env?.DEV && import.meta.env.MODE !== 'demo'
+export const localApi = typeof window !== 'undefined'
+let account
+let clockOffset
+export const serverNow = () => clockOffset == null ? Date.now() : Math.floor(clockOffset + performance.now())
+export function selectAccount(next) {
+  if (account === next) return
+  account = next
+  current = undefined
+  revision = -1
+  clockOffset = undefined
+  listeners.forEach(listener => listener())
+}
 let current
 let revision = -1
 const listeners = new Set()
@@ -12,9 +23,23 @@ export function subscribe(listener) {
   return () => listeners.delete(listener)
 }
 async function request(path, options) {
-  const response = await fetch('/api/' + path, options)
-  const payload = await response.json()
-  if (!response.ok) throw new Error(payload.error || 'Local database request failed.')
+  const expected = account
+  const response = await fetch('/api/' + path, {
+    ...options, headers: { ...options?.headers, 'X-Workspace-Account': expected },
+  })
+  const payload = await response.json().catch(() => null)
+  if (expected !== account) throw new Error('Account changed.')
+  if (response.ok && (!payload?.account || !Number.isFinite(payload.serverTime) ||
+    !Number.isInteger(payload.revision) || !payload.data)) {
+    throw new Error('The API is outdated or misconfigured. Restart the updated backend and check the /api proxy.')
+  }
+  if (response.status === 401 || (response.ok && payload.account !== expected)) {
+    selectAccount(null)
+    window.location.reload()
+    throw new Error('Session changed.')
+  }
+  if (!response.ok) throw new Error(payload?.error || 'API request failed (HTTP ' + response.status + ').')
+  if (payload.revision >= revision) clockOffset = payload.serverTime - performance.now()
   if (payload.revision > revision) {
     revision = payload.revision
     current = payload.data

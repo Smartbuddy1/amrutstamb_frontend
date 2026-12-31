@@ -3,7 +3,7 @@ import { ArrowDown, ArrowUp, ChevronLeft, ChevronRight, Download, Eye, FileText,
 import { useOutletContext, useSearchParams } from 'react-router-dom'
 import toast from 'react-hot-toast'
 import Modal from './Modal.jsx'
-import { exportToExcel, exportToPDF } from '../utils/exportUtils.js'
+import { checkExportSize, exportToExcel, exportToPDF } from '../utils/exportUtils.js'
 import { dateText, money, nameOf, projectFor } from '../services/selectors.js'
 import { useDemo } from '../context/DemoContext.jsx'
 
@@ -12,7 +12,10 @@ export const calendar = (key, label = 'Created date') => col(label, row => row[k
 export const currency = (label, key, code) => col(label, key, value => value == null ? '—' : money(value, code))
 export const statusCol = (label, key) => col(label, key, value => value == null ? '—' : <Badge value={value} />)
 export const projectCol = (data) => col('Project', row => nameOf(projectFor(data, row.projectId)))
-export const toRows = (columns, rows) => rows.map(row => columns.map(column => column.value(row)))
+export function toRows(columns, rows, format = 'pdf') {
+  checkExportSize(rows, columns, format)
+  return rows.map(row => columns.map(column => column.value(row)))
+}
 export function Btn({ children, primary, className = '', ...props }) {
   return <button type="button" className={'btn demo-button ' + (primary ? 'demo-primary ' : 'btn-secondary ') + className} {...props}>{children}</button>
 }
@@ -32,15 +35,24 @@ export function visibleTableColumns(columns, summary) {
   return summary ? summary.map(label => columns.find(column => column.label === label)).filter(Boolean) : columns.slice(0, 5)
 }
 export function ExportButtons({ title, columns, rows, options, excelFirst = false, pdfColumns = visibleTableColumns(columns) }) {
-  const clientLogo = useOutletContext()?.clientLogo
+  const account = useOutletContext()
   const [busy, setBusy] = useState(false)
-  const args = [title, columns.map(column => column.label), toRows(columns, rows), options]
-  const pdf = <Btn className="demo-export-pdf" disabled={busy} onClick={() => {
-      setBusy(true)
-      void notify(() => exportToPDF(title, pdfColumns.map(column => column.label), toRows(pdfColumns, rows), { ...options, clientLogo })).catch(() => {}).finally(() => setBusy(false))
-    }}><FileText size={15} /> {busy ? 'Preparing…' : 'PDF'}</Btn>
-  const excel = <Btn className="demo-export-excel" onClick={() => run(() => exportToExcel(...args))}><Download size={15} /> Excel</Btn>
-  return <div className="demo-actions">{excelFirst ? <>{excel}{pdf}</> : <>{pdf}{excel}</>}</div>
+  async function prepare(format) {
+    setBusy(true)
+    try {
+      const pdf = format === 'pdf'
+      const fields = pdf ? pdfColumns : columns
+      const save = pdf ? exportToPDF : exportToExcel
+      const settings = account?.role === 'Client'
+        ? { ...options, clientLogo: account.clientLogo, expectClientLogo: true } : options
+      await save(title, fields.map(column => column.label), toRows(fields, rows, format), settings)
+    } finally {
+      setBusy(false)
+    }
+  }
+  const pdf = <Btn className="demo-export-pdf" disabled={busy} onClick={() => run(() => prepare('pdf'))}><FileText size={15} /> PDF</Btn>
+  const excel = <Btn className="demo-export-excel" disabled={busy} onClick={() => run(() => prepare('xlsx'))}><Download size={15} /> Excel</Btn>
+  return <div className="demo-actions" aria-busy={busy}>{busy && <small role="status">Preparing...</small>}{excelFirst ? <>{excel}{pdf}</> : <>{pdf}{excel}</>}</div>
 }
 export function Page({ title, description, actions, children, className = '' }) {
   return <div className={`demo-page ${className}`}>

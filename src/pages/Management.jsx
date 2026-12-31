@@ -6,7 +6,6 @@ import { download } from '../utils/exportUtils.js'
 import { Badge, Btn, Confirm, Details, ExportButtons, IconAction, Page, RecordForm, RecordTable, SearchBox,
   calendar, col, currency, exportOptions, opts, projectCol, run, searchRows, statusCol, useAddShortcut } from '../components/DemoUI.jsx'
 import { useDemo } from '../context/DemoContext.jsx'
-import { projectNumbers, sthambhNumbers } from '../mock/seed.js'
 import { projects, devices, transactions } from '../services/demo.js'
 import { availability, clientDirectory, effective, paid, projectFor, revenue } from '../services/selectors.js'
 import { scopedDashboard, sessionRows } from '../services/reports.js'
@@ -88,12 +87,11 @@ function NewProjectForm({ close }) {
   return <RecordForm title="Project Details" saveLabel="Save Project" modalClassName="demo-project-create" schema={schema} initial={{}}
     save={values => projects.save(values)} close={close} success="Project created and payment QR generated" />
 }
-function EntityEditor({ isProject, existing, projectId, close }) {
+function EntityEditor({ isProject, existing, close }) {
   const { data } = useDemo()
-  const p = projectFor(data, projectId)
-  const options = [['', 'Select project'], ...opts(data.projects.filter(row => row.status !== 'Archived' || row.id === existing?.projectId))]
-  const entityId = existing?.id || (isProject ? projectNumbers(data.projects.length + 1) : sthambhNumbers(data.devices.length + 1))
-  const schema = isProject ? [
+  if (!isProject) return <RegisterMachine existing={existing} projectId={existing.projectId} close={close} />
+  const entityId = existing.id
+  const schema = [
     field('name', 'Project name', req), field('generated', 'Project ID (automatic)', { readOnly: true, value: entityId }),
     field('client', 'Client or organization', req), field('location', 'Project location', req),
     field('address', 'Complete address', { textarea: true }), field('city', 'City'),
@@ -104,28 +102,16 @@ function EntityEditor({ isProject, existing, projectId, close }) {
     field('description', 'Project description', { textarea: true }),
     paymentField('Default payment amount (' + data.settings.currency + ')', req), durationField('Default shower duration (seconds)', req),
     select('status', 'Project status', opts(states), req),
-  ] : [
-    select('projectId', 'Project', [['', 'Unassigned'], ...options.slice(1)], { disabled: !!existing }),
-    field('name', 'Sthambh name', req), field('generated', 'Sthambh ID (automatic)', { readOnly: true, value: entityId }),
-    field('deviceId', 'Device ID', req), field('serial', 'Device serial number', req),
-    field('location', 'Installation location', req), field('installed', 'Installation date', { ...req, type: 'date' }),
-    paymentField('Payment amount (' + data.settings.currency + ')', { hint: 'Leave blank to inherit the project default.' }),
-    durationField('Water Off After (s)', { hint: 'Leave blank to inherit the project default.' }),
-    select('status', 'Operational status', [['Active', 'Ready'], ['Inactive', 'Inactive']], req), field('description', 'Description', { textarea: true }),
   ]
-  const label = isProject ? 'project' : 'machine'
-  const service = isProject ? projects : devices
-  return <RecordForm title={existing ? 'Edit ' + label : 'Register Machine'} schema={schema} close={close} save={values => service.save(values, existing?.id)}
-    success={existing ? 'Changes saved' : 'Sthambh created and payment QR generated'}
-    modalClassName={isProject ? 'demo-project-create' : undefined}
-    initial={existing || { status: 'Active', projectId: p?.id || '' }} />
+  return <RecordForm title="Edit project" schema={schema} close={close} save={values => projects.save(values, existing.id)}
+    success="Changes saved" modalClassName="demo-project-create" initial={existing} />
 }
 function ProjectDirectory({ readOnly = false, clientId }) {
   const { data } = useDemo()
   const [search, setSearch] = useState('')
   const [editor, setEditor] = useState(null)
   const [archive, setArchive] = useState(null)
-  const [addShortcut, closeShortcut] = useAddShortcut()
+  const [addShortcut, closeShortcut] = useAddShortcut(!readOnly)
   const key = search.trim().toLowerCase()
   const clientName = clientId ? clientDirectory(data).find(row => row.id === clientId)?.name : null
   const rows = data.projects.filter(row => row.status !== 'Archived' && (!clientName || row.client === clientName) &&
@@ -167,7 +153,7 @@ function MachineDetails({ machine: m, project, status, close, children }) {
     ['District', m.district ?? project?.district], ['City', m.city ?? project?.city], ['Address', m.address || m.location],
     ['GPS Location', gps.every(v => v != null && v !== '') ? gps.join(', ') : null], ['Project Name', project?.name],
     ['Toilet Type', m.toiletType], ['PO Date', m.poDate], ['Installation Date', m.installed],
-    ['Uses Amount (Rs.)', effective(m, project, 'amount')], ['Status', status],
+    ['Uses Amount (Rs.)', effective(m, project, 'amount')], ['Status', status], ['Connection', m.connection],
     ['Water Off After (Sec.)', effective(m, project, 'duration')],
     ['Payment Modes', modes.map(([name, key]) => <div key={key}>{name}: {m.paymentModes?.includes(key) ? 'Yes' : 'No'}</div>)],
     ['QR Code', m.qr?.token && <QRCodeCanvas value={paymentLink(false, m.qr.token)} size={128} includeMargin />],
@@ -189,7 +175,7 @@ function MachineList({ projectId, unassigned = false, readOnly = false, clientId
   const [archive, setArchive] = useState(null)
   const [assignment, setAssignment] = useState(null)
   const [viewId, setViewId] = useState(null)
-  const [addShortcut, closeShortcut] = useAddShortcut(!unassigned)
+  const [addShortcut, closeShortcut] = useAddShortcut(!readOnly && !unassigned)
   const project = row => projectFor(data, row.projectId)
   const clientName = clientId ? clientDirectory(data).find(row => row.id === clientId)?.name : null
   const scope = data.devices.filter(row => row.status !== 'Archived' &&
@@ -198,7 +184,8 @@ function MachineList({ projectId, unassigned = false, readOnly = false, clientId
   const assignedAmount = currency('Assigned amount', row => effective(row, project(row), 'amount') ?? 0, data.settings.currency)
   const columns = [
     col('Sr no', row => scope.indexOf(row) + 1), col('Machine ID', 'deviceId'),
-    statusCol('Status', row => row.status === 'Active' ? 'Ready' : row.status),
+    col('Status', row => row.status === 'Active' ? 'Ready' : row.status,
+      (value, row) => <><Badge value={value} /><div><small>{row.connection}</small></div></>),
     assignedAmount, col('Assigned client', row => project(row)?.client), col('Project name', row => project(row)?.name),
   ]
   const searchable = [columns[1], ...(!unassigned ? [columns[4], columns[5], col('Machine name', 'name')] : [])]
@@ -265,7 +252,9 @@ export function EntityDetails({ isProject }) {
   const project = p || projectFor(data, device?.projectId)
   const projectId = project?.id
   const deviceId = device?.id
-  const tabs = isProject ? projectTabs : deviceTabs
+  const readOnly = useOutletContext()?.role === 'Client'
+  const tabs = readOnly ? ['Overview', isProject ? 'Amrut Sthambhs' : 'Shower Usage', 'Transactions']
+    : isProject ? projectTabs : deviceTabs
   const selected = tabs.find(value => slug(value) === tab) || tabs[0]
   const base = isProject ? '/projects' : '/machines'
   if (!record) return <Page title="Record unavailable"><Link to={base}>Return to the listing</Link></Page>
@@ -281,7 +270,7 @@ export function EntityDetails({ isProject }) {
     ...sessions.map(row => ({ section: 'Shower session', record: row.id, date: row.createdAt, value: row.duration, status: row.state })),
   ]
   return <Page title={record.name} description={record.id + ' · ' + record.location} actions={<div className="demo-actions">
-    <IconAction icon={Pencil} label={isProject ? 'Edit project' : 'Edit Sthambh'} onClick={() => setEdit(true)} />
+    {!readOnly && <IconAction icon={Pencil} label={isProject ? 'Edit project' : 'Edit Sthambh'} onClick={() => setEdit(true)} />}
     <ExportButtons title={record.name + ' details'} columns={[col('Section', 'section'), col('Record', 'record'), col('Value', 'value'),
       col('Status', 'status'), calendar('date', 'Date and time')]} rows={detailsExport}
       options={exportOptions(data, scope, [['Paid usage', paid(txRows).length], ['Revenue', revenue(txRows)]])} />
@@ -291,13 +280,13 @@ export function EntityDetails({ isProject }) {
       to={base + '/' + id + (value === 'Overview' ? '' : '/' + slug(value))}>{value}</Link>)}</div>
     {selected === 'Overview' && <>
       <section className="demo-section"><h3>{isProject ? 'Project information' : 'Sthambh information'}</h3><Details columns={columns} row={record} />
-        <Link to={base + '/' + id + '/' + (isProject ? 'project-qr' : 'sthambh-qr')}>Preview payment QR</Link></section>
+        {!readOnly && <Link to={base + '/' + id + '/' + (isProject ? 'project-qr' : 'sthambh-qr')}>Preview payment QR</Link>}</section>
       <SummaryCards stats={records.stats.filter(([label]) => ['Total Amrut Sthambhs', 'Online Devices', 'Offline Devices', 'Total Transactions',
         'Total Paid Usage Count', 'Completed Shower Sessions', 'Total Revenue (' + data.settings.currency + ')'].includes(label))} currency={data.settings.currency} />
       <TransactionPanel key="recent" {...scope} recent />
       <DashboardCharts data={data} records={records} />
     </>}
-    {selected === 'Amrut Sthambhs' && <MachineList projectId={projectId} />}
+    {selected === 'Amrut Sthambhs' && <MachineList readOnly={readOnly} projectId={projectId} />}
     {(selected === 'Project QR' || selected === 'Sthambh QR') && <section className="demo-section"><QRPanel key={record.id} record={record} isProject={isProject} /></section>}
     {selected === 'Transactions' && <TransactionPanel key="full" {...scope} />}
     {selected === 'Payment Settings' && <ConfigurationPanel key="amount" field="amount" {...scope} />}
@@ -307,7 +296,7 @@ export function EntityDetails({ isProject }) {
       <RecordTable columns={sessionColumns(data)} rows={sessions} /></section>}
     {selected === 'Reports' && <ReportsPanel {...scope} />}
     {selected === 'Activity Logs' && <ActivityPanel {...scope} />}
-    {edit && <EntityEditor isProject={isProject} existing={record} close={() => setEdit(false)} />}
+    {!readOnly && edit && <EntityEditor isProject={isProject} existing={record} close={() => setEdit(false)} />}
   </Page>
 }
 export function Management({ isProject, unassigned = false }) {

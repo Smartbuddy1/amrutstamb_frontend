@@ -3,7 +3,7 @@ import { beforeEach, test } from 'node:test'
 import { unzipSync, strFromU8 } from 'fflate'
 import { clients, configuration, devices, payments, projects, qr, read, settings, storageKey } from '../src/services/demo.js'
 import { financialYearBounds, overviewCharts, scopedDashboard } from '../src/services/reports.js'
-import { availability, clientDirectory, deviceFor, effective, projectFor, sessionState } from '../src/services/selectors.js'
+import { availability, connectionState, dateKey, clientDirectory, deviceFor, effective, projectFor, sessionState } from '../src/services/selectors.js'
 import { workbook } from '../src/utils/workbook.js'
 
 const storage = new Map()
@@ -34,6 +34,9 @@ const createProject = (name) => projects.save({
 const createDevice = (project, serial) => devices.save({
   name: 'Test Sthambh ' + serial, projectId: project.id, deviceId: 'TEST-' + serial, serial,
   location: 'Test ghat', installed: '2025-03-10', amount: null, duration: null, status: 'Active',
+}).then(async device => {
+  await devices.heartbeat(device.id)
+  return deviceFor(read(), device.id)
 })
 const attempt = (device, transactionId, outcome = 'Successful', project) => payments.begin({
   kind: project ? 'project' : 'sthambh', token: (project || device).qr.token, deviceId: device.id, attemptId: transactionId, outcome,
@@ -91,6 +94,8 @@ test('uses the saved shower duration for each paid shower', async () => {
   const client = clientDirectory(read()).find(row => row.name === project.client)
   const device = await devices.register({ clientId: client.id, projectId: project.id, deviceId: 'BATH',
     status: 'Active', amount: 5, duration: 30 })
+  assert.equal(availability(read(), device), 'Offline')
+  await devices.heartbeat(device.id)
   const failed = await attempt(device, 'FAILED', 'Activation Failed')
   await payments.reconcile(failed.transaction.readyAt)
   const { transaction } = await attempt(device, 'BATH-1')
@@ -152,7 +157,7 @@ test('dashboard chart data covers seven calendar days and counts each machine on
 test('client updates preserve project links and unassigned machines can be assigned once', async () => {
   const directory = clientDirectory(read())
   const client = directory[0]
-  await clients.save({ ...client, name: 'Renamed demo client', address: 'Municipal Office',
+  await clients.save({ ...client, phone: '9000000001', name: 'Renamed demo client', address: 'Municipal Office',
     district: client.city, logo: '/logo_new.png', type: 'Government' }, client.id)
   assert.equal(projectFor(read(), 'PRJ-0001').client, 'Renamed demo client')
   assert.equal(clientDirectory(read()).find(item => item.id === client.id).name, 'Renamed demo client')
@@ -187,4 +192,25 @@ test('compact project form uses the selected client and configured defaults', as
   assert.equal(project.amount, 17)
   assert.equal(project.duration, 2)
   assert.ok(project.qr.token)
+})
+
+test('heartbeat expires and archived projects do not count', () => {
+  const data = structuredClone(read())
+  const machine = data.devices[0]
+  const now = Date.parse(machine.heartbeat)
+  assert.equal(connectionState(machine, now + 299999), 'Online')
+  assert.equal(connectionState(machine, now + 300000), 'Offline')
+  assert.equal(availability(data, machine, now + 300000), 'Offline')
+  data.projects[0].status = 'Archived'
+  assert.equal(scopedDashboard(data, now, {}).projects.length, data.projects.length - 1)
+})
+
+test('IST midnight changes dashboard day and financial year together', () => {
+  const before = Date.parse('2026-03-31T18:29:59Z')
+  assert.equal(dateKey(before), '2026-03-31')
+  assert.equal(dateKey(before + 1000), '2026-04-01')
+  assert.equal(financialYearBounds(before + 1000)[0], '2026-04-01')
+  const rows = [before, before + 1000].map(createdAt => ({ createdAt, status: 'Successful', amount: 5 }))
+  assert.deepEqual(overviewCharts({ transactions: rows, devices: [] }, before + 1000).dailyRevenue.slice(-2)
+    .map(row => row.value), [5, 5])
 })

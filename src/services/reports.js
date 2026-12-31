@@ -1,8 +1,9 @@
-﻿import { availability, dateKey, deviceFor, matches, paid, projectFor, revenue, sessionState } from './selectors.js'
+﻿import { connectionState, dateKey, deviceFor, matches, paid, projectFor, revenue, sessionState } from './selectors.js'
 
 export function sessionRows(data, now) {
+  const created = new Map(data.transactions.map(row => [row.id, row.createdAt]))
   return data.sessions.map(row => ({
-    ...row, createdAt: data.transactions.find(item => item.id === row.transactionId)?.createdAt,
+    ...row, createdAt: created.get(row.transactionId),
     state: sessionState(row, now),
     start: sessionState(row, now) === 'Activation Failed' ? null : row.startsAt,
     end: sessionState(row, now) === 'Completed' ? row.endsAt : null,
@@ -13,7 +14,7 @@ export function scopedDashboard(data, now, filters) {
     (!filters.deviceId || row.id === filters.deviceId) && (!filters.location ||
       row.location === filters.location || projectFor(data, row.projectId)?.location === filters.location))
   const ids = new Set(devices.map(row => row.id))
-  const projects = data.projects.filter(row => (!filters.projectId || row.id === filters.projectId) &&
+  const projects = data.projects.filter(row => row.status !== 'Archived' && (!filters.projectId || row.id === filters.projectId) &&
     (!filters.deviceId || deviceFor(data, filters.deviceId)?.projectId === row.id) &&
     (!filters.location || row.location === filters.location || devices.some(device => device.projectId === row.id)))
   const projectIds = new Set(projects.map(row => row.id))
@@ -28,7 +29,7 @@ export function scopedDashboard(data, now, filters) {
   const stats = [
     ['Total Projects', projects.length], ['Active Projects', counts(projects, 'Active')], ['Inactive Projects', counts(projects, 'Inactive')],
     ['Total Amrut Sthambhs', devices.length], ['Active Amrut Sthambhs', counts(devices, 'Active')],
-    ['Online Devices', devices.filter(row => row.connection === 'Online').length], ['Offline Devices', devices.filter(row => row.connection === 'Offline').length],
+    ['Online Devices', devices.filter(row => connectionState(row, now) === 'Online').length], ['Offline Devices', devices.filter(row => connectionState(row, now) === 'Offline').length],
     ['Total Transactions', transactions.length], ["Today's Transactions", today.length], ['Successful Transactions', paid(transactions).length],
     ['Failed Transactions', counts(transactions, 'Failed')], ['Pending Transactions', counts(transactions, 'Pending')],
     ['Total Revenue' + moneyLabel, revenue(transactions)], ["Today's Revenue" + moneyLabel, revenue(today)],
@@ -62,28 +63,25 @@ export function series(rows, key, metric = (items) => items.length) {
 export function overviewCharts(data, now) {
   const days = new Map()
   for (let offset = 6; offset >= 0; offset--) {
-    const date = new Date(now)
-    date.setDate(date.getDate() - offset)
-    days.set(dateKey(date), { upi: 0, coin: 0 })
+    const date = new Date(+now - offset * 86400000)
+    days.set(dateKey(date), 0)
   }
   for (const row of paid(data.transactions)) {
-    const day = days.get(dateKey(row.createdAt))
-    if (!day) continue
-    if (row.paymentMode === 'Coin Acceptor') day.coin += row.amount || 0
-    else day.upi += row.amount || 0
+    const key = dateKey(row.createdAt)
+    if (days.has(key)) days.set(key, days.get(key) + (row.amount || 0))
   }
   const statusCounts = { Ready: 0, Inactive: 0 }
   for (const device of data.devices) {
     if (device.status !== 'Archived') statusCounts[device.status === 'Active' ? 'Ready' : 'Inactive']++
   }
   return {
-    dailyRevenue: [...days].map(([date, amounts]) => ({ date, value: amounts.upi + amounts.coin })),
+    dailyRevenue: [...days].map(([date, value]) => ({ date, value })),
     machineStatus: Object.entries(statusCounts).map(([name, value]) => ({ name, value })),
   }
 }
 
 export function financialYearBounds(value, yearsBack = 0) {
-  const date = new Date(value)
-  const year = date.getFullYear() - (date.getMonth() < 3 ? 1 : 0) - yearsBack
+  const [calendarYear, month] = dateKey(value).split('-').map(Number)
+  const year = calendarYear - (month < 4 ? 1 : 0) - yearsBack
   return [year + '-04-01', (year + 1) + '-03-31']
 }

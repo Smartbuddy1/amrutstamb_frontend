@@ -10,7 +10,7 @@ import { useIndiaLocations } from '../services/useIndiaLocations.js'
 
 function ClientForm({ initial, close, save }) {
   const { data } = useDemo()
-  const [values, setValues] = useState({ type: '', state: '', district: '', city: '', ...initial })
+  const [values, setValues] = useState({ type: '', state: '', district: '', city: '', ...initial, contactEmail: initial?.contactEmail ?? initial?.email ?? '' })
   const [logoFile, setLogoFile] = useState(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -47,7 +47,7 @@ function ClientForm({ initial, close, save }) {
       if (!logoFile && !values.logo) throw new Error('Client logo is required.')
       const [logo, passwordCredentialValue] = await Promise.all([imageData(logoFile), passwordCredential(values.password)])
       const { password, ...clientValues } = values
-      await save({ ...clientValues, email: values.contactEmail || values.email || '', logo,
+      await save({ ...clientValues, email: values.contactEmail.trim(), logo,
         passwordCredential: passwordCredentialValue })
       close()
     } catch (failure) {
